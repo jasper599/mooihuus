@@ -7,6 +7,7 @@ import { tvTokenGeldig } from "@/lib/tvToken";
 import { euro } from "@/lib/money";
 import { TvKlok } from "@/components/TvKlok";
 import { instagramVolgers } from "@/lib/instagramStats";
+import { kaartPunten, NL_PROVINCIES, NL_VIEWBOX } from "@/lib/tvKaart";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -78,6 +79,21 @@ function Lijn({ punten, kleur, labels }: { punten: number[]; kleur: string; labe
   );
 }
 
+// Kaart van Nederland met een stip per live woning (provinciegrenzen: SVG Maps, CC BY 4.0).
+function NlKaart({ punten }: { punten: { x: number; y: number; soort: string }[] }) {
+  return (
+    <svg viewBox={`0 0 ${NL_VIEWBOX.w} ${NL_VIEWBOX.h}`} className="tv-kaart" preserveAspectRatio="xMidYMid meet" aria-hidden>
+      {NL_PROVINCIES.map((p) => (
+        <path key={p.id} d={p.path} fill="#30704C" stroke="#22573B" strokeWidth="2.2" strokeLinejoin="round" />
+      ))}
+      {punten.map((pt, i) => (
+        <circle key={i} cx={pt.x} cy={pt.y} r={pt.soort === "woonhuis" ? 4.5 : 3.6}
+          fill={pt.soort === "woonhuis" ? "#E8823B" : "#C9E0CE"} opacity={0.85} />
+      ))}
+    </svg>
+  );
+}
+
 function Staven({ data, max, nuLaatste = true }: { data: { label: string; waarden: { v: number; c: string }[] }[]; max: number; nuLaatste?: boolean }) {
   return (
     <div className="tv-chart">
@@ -101,6 +117,7 @@ export default async function TvDashboard({ searchParams }: { searchParams: { k?
   if (!beheerder && !tvTokenGeldig(searchParams?.k)) notFound();
 
   const [s, ig] = [berekenTvStats(), await instagramVolgers()];
+  const punten = kaartPunten();
   const b = s.basis;
   const maxDag = Math.max(1, ...s.dagen.map((d) => Math.max(d.woningen, d.leads)));
   const maxUur = Math.max(1, ...s.perUur.map((u) => u.bezoekers));
@@ -166,7 +183,9 @@ export default async function TvDashboard({ searchParams }: { searchParams: { k?
   .tv-foot b{color:#FBF8F1;font-weight:600;margin-left:.35vw;}
   .tv-foot .st{display:flex;gap:2vw;}
   .tv-grid{grid-template-columns:repeat(5,1fr)!important;}
-  .tv-main{display:grid;grid-template-columns:1.3fr 1.3fr 1fr;grid-template-rows:1fr 1fr;gap:1.2vw;min-height:0;}
+  .tv-main{display:grid;grid-template-columns:0.95fr 1.15fr 1.15fr 1fr;grid-template-rows:1fr 1fr;gap:1.2vw;min-height:0;}
+  .tv-kaart{flex:1;min-height:0;width:100%;margin-top:.4vw;}
+  .tv-kaartvoet{display:flex;justify-content:space-between;font-size:.72vw;color:#8FB49A;margin-top:.4vw;}
   .tv-main .tv-card{display:flex;flex-direction:column;}
   .tv-main .tv-chart,.tv-main .tv-lijn{flex:1;min-height:0;height:auto;}
   .tv-lijn{display:flex;flex-direction:column;}
@@ -176,9 +195,9 @@ export default async function TvDashboard({ searchParams }: { searchParams: { k?
   .tv-livepunt{display:inline-block;width:.6vw;height:.6vw;border-radius:50%;background:#7CAE86;margin-right:.5vw;vertical-align:middle;animation:tvl 2s ease-in-out infinite;}
   @keyframes tvl{0%,100%{opacity:1}50%{opacity:.35}}
   .tv-big.m{font-size:3.4vw;}
-  .tv-leg{display:flex;gap:1vw;font-size:.8vw;color:#B5D0BC;}
+  .tv-leg{display:flex;gap:1vw;font-size:.8vw;color:#B5D0BC;white-space:nowrap;align-items:center;}
   .tv-leg span::before{content:"";display:inline-block;width:.55vw;height:.55vw;margin-right:.35vw;vertical-align:middle;}
-  .tv-leg .w::before{background:#7CAE86}.tv-leg .l::before{background:#E8823B}
+  .tv-leg .w::before{background:#7CAE86}.tv-leg .c::before{background:#C9E0CE;border-radius:50%}.tv-leg .l::before{background:#E8823B}
   .tv-staaf[style*="transparent"]{min-height:0!important;}
   .tv-kopje{display:flex;justify-content:space-between;align-items:baseline;}
   .tv-kopje .tv-k{margin-bottom:.4vw;}
@@ -241,6 +260,11 @@ export default async function TvDashboard({ searchParams }: { searchParams: { k?
 
         {/* Grafieken en activiteit */}
         <div className="tv-main">
+          <div className="tv-card" style={{ gridRow: "span 2" }}>
+            <div className="tv-kopje"><div className="tv-k">Aanbod in Nederland</div><b>{punten.length.toLocaleString("nl-NL")}</b></div>
+            <NlKaart punten={punten} />
+            <div className="tv-kaartvoet"><div className="tv-leg"><span className="c">Mooihuus</span><span className="l">Woonhuus</span></div><span style={{ fontSize: ".55vw", opacity: .6 }}>kaart: SVG Maps, CC BY 4.0</span></div>
+          </div>
           <div className="tv-card">
             <div className="tv-kopje"><div className="tv-k">Bezoekers vandaag, per uur</div><b>{s.uniekVandaag.toLocaleString("nl-NL")}</b></div>
             <Staven data={perUur24} max={maxUur} nuLaatste={false} />
@@ -274,7 +298,7 @@ export default async function TvDashboard({ searchParams }: { searchParams: { k?
             )}
           </div>
           <div className="tv-card">
-            <div className="tv-kopje"><div className="tv-k">Nieuwe woningen en leads, 14 dagen</div><div className="tv-leg"><span className="w">woningen</span><span className="l">leads</span></div></div>
+            <div className="tv-kopje"><div className="tv-k">Woningen en leads, 14 dagen</div><div className="tv-leg"><span className="w">woningen</span><span className="l">leads</span></div></div>
                         <Staven data={s.dagen.map((d, i) => ({ label: i === s.dagen.length - 1 ? "nu" : d.label, waarden: [{ v: d.woningen, c: "#7CAE86" }, { v: d.leads, c: "#E8823B" }] }))} max={maxDag} />
           </div>
         </div>
