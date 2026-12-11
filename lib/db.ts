@@ -660,7 +660,8 @@ export function addPayment(data: Omit<Payment, "id" | "aangemaakt" | "factuurnum
   const nummer = String(hoogste + 1).padStart(4, "0");
   const payment: Payment = {
     ...data,
-    id: nextId("pay-"),
+    // Willekeurig achtervoegsel: betaal-links zijn niet te raden door op te tellen.
+    id: `${nextId("pay-")}-${randomBytes(6).toString("hex")}`,
     factuurnummer: `MH-${jaar}-${nummer}`,
     aangemaakt: new Date().toISOString(),
   };
