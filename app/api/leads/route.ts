@@ -2,8 +2,15 @@ import { NextResponse } from "next/server";
 import { addLead, getListing, getUser, getLeads } from "@/lib/db";
 import { renderLead, renderLeadBevestiging, sendEmail } from "@/lib/email";
 import { isSpam } from "@/lib/antispam";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 
+// Leads bevatten namen, e-mailadressen en telefoonnummers: alleen voor beheer.
 export async function GET() {
+  const session = await getServerSession(authOptions);
+  if ((session?.user as any)?.rol !== "beheerder") {
+    return NextResponse.json({ error: "Alleen beheer." }, { status: 403 });
+  }
   return NextResponse.json(getLeads());
 }
 
