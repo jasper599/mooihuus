@@ -32,7 +32,7 @@ export interface Soort {
 export const SOORTEN: Soort[] = [
   { slug: "boomhut", naam: "Boomhutten", emoji: "🌳", zin: "Slapen tussen de takken", re: /boom ?hut|treehouse|boomhuis|in de bomen/i },
   { slug: "woonboot", naam: "Op het water", emoji: "⛵", zin: "Wakker worden op het water", re: /woonboot|houseboat|drijvend|waterlodge|water ?villa|botel|op het water/i },
-  { slug: "molen", naam: "Molens en torens", emoji: "🏰", zin: "Logeren in een monument", re: /\bmolen\b|vuurtoren|\btoren\b|kasteel|landgoed|boerderij|schuur|stolp/i },
+  { slug: "molen", naam: "Molens en torens", emoji: "🏰", zin: "Logeren in een monument", re: /\bmolen\b|vuurtoren|\btoren\b|kasteel|stolp|kerk/i },
   { slug: "tiny", naam: "Tiny houses", emoji: "🛖", zin: "Klein, slim en knus", re: /tiny ?house|tiny ?home|pipowagen|pipo|kabouter|hobbit|cocoon/i },
   { slug: "glamping", naam: "Glamping", emoji: "⛺", zin: "Kamperen met luxe", re: /glamp|safari ?tent|lodge ?tent|yurt|joert|bell ?tent|tipi/i },
   { slug: "wellness", naam: "Met wellness", emoji: "♨️", zin: "Eigen sauna of hottub", re: /sauna|hot ?tub|jacuzzi|bubbelbad|wellness|whirlpool/i },
@@ -49,9 +49,13 @@ export interface Parel {
   foto?: string;
 }
 
+// Alleen titel en type: een omschrijving noemt al snel "dichtbij het strand" of "sauna in het park",
+// en dan is het nog geen parel.
 function tekst(l: Listing): string {
-  return `${l.titel || ""} ${l.type || ""} ${l.park || ""} ${l.omschrijving || ""}`;
+  return `${l.titel || ""} ${l.type || ""}`;
 }
+// De echt bijzondere soorten; daaruit komt de parel van de dag.
+const TOPSOORTEN = new Set(["boomhut", "woonboot", "molen", "tiny", "glamping"]);
 
 export function soortVan(l: Listing): Soort | null {
   const t = tekst(l);
@@ -94,8 +98,9 @@ export function parelVanDeDag(parels: Parel[], datum = new Date()): Parel | null
   if (!parels.length) return null;
   const dag = Math.floor(Date.UTC(datum.getFullYear(), datum.getMonth(), datum.getDate()) / 86400000);
   // Voorkeur voor huurhuisjes (die leveren via de partnerlink iets op).
+  const top = parels.filter((p) => p.extern && TOPSOORTEN.has(p.soort.slug));
   const huur = parels.filter((p) => p.extern);
-  const pool = huur.length >= 7 ? huur : parels;
+  const pool = top.length >= 7 ? top : huur.length >= 7 ? huur : parels;
   return pool[(dag * 2654435761) % pool.length];
 }
 
