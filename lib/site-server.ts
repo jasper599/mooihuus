@@ -16,3 +16,11 @@ export function huidigeSkin(): Site {
   if (h.get("x-skin") === "woonhuus") return "woonhuus";
   return huidigeSite();
 }
+
+// Eigen merk op een eigen domein (Rendementscheck, Wat een parel): zelfde
+// platform en Huus B.V., andere uitstraling. De middleware zet x-merk.
+export type Merk = "rendement" | "parel";
+export function huidigMerk(): Merk | null {
+  const m = headers().get("x-merk");
+  return m === "rendement" || m === "parel" ? m : null;
+}

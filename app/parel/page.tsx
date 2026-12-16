@@ -9,7 +9,7 @@ import { COMPANY } from "@/lib/company";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Wat een parel | De bijzonderste vakantiehuisjes van Nederland",
+  title: { absolute: "Wat een parel · De bijzonderste vakantiehuisjes van Nederland" },
   description: "Boomhutten, woonboten, molens, tiny houses en glamping: elke dag een nieuwe parel om te boeken.",
   robots: { index: false, follow: false }, // blind tot livegang
 };
@@ -104,7 +104,7 @@ export default async function ParelPage({ searchParams }: { searchParams: Record
 
       <footer className="text-xs text-grijs border-t border-zand pt-4 mt-8 space-y-1">
         <p>Wat een parel toont huisjes van verhuurpartners en uit het aanbod van Mooihuus.nl. Boek je via een knop naar een verhuurder, dan ontvangen wij mogelijk een vergoeding van die partner. Jij betaalt daardoor niets extra. Prijzen zijn vanaf-prijzen van de verhuurder en kunnen per periode verschillen; de verhuurder bepaalt de actuele prijs en voorwaarden.</p>
-        <p>{COMPANY.handelsnaam} is een handelsnaam van {COMPANY.bv}, {COMPANY.adres}, {COMPANY.postcode}, KvK {COMPANY.kvk}.</p>
+        <p>Wat een parel is een dienst van {COMPANY.handelsnaam}, een handelsnaam van {COMPANY.bv}, {COMPANY.adres}, {COMPANY.postcode}, KvK {COMPANY.kvk}.</p>
       </footer>
     </div>
   );

@@ -10,9 +10,37 @@ import { siteVanHost, WOONHUUS_EIGEN_PADEN, MOOIHUUS_URL, WOONHUUS_URL, ACCOUNT_
 // van Woonhuus (home, huren, te koop per provincie) staan onder /woonhuus/* en
 // worden hier intern naartoe herschreven. Paden die alleen bij Mooihuus horen
 // (inloggen, dashboard, plaatsen, beheer, ...) gaan naar mooihuus.nl.
+const MERK_DOMEINEN: Record<string, "rendement" | "parel"> = {
+  "rendementvakantiehuisje.nl": "rendement",
+  "wateenparel.nl": "parel",
+};
+
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const site = siteVanHost(req.headers.get("host"));
+
+  // Eigen merken (eigen domein zodra dat gekoppeld is; tot dan /rendement en /parel).
+  const host = String(req.headers.get("host") || "").toLowerCase().split(":")[0];
+  const merkHost = MERK_DOMEINEN[host.replace(/^www\./, "")];
+  const merkPad = pathname.startsWith("/rendement") ? "rendement" : pathname.startsWith("/parel") ? "parel" : null;
+  if (merkHost || merkPad) {
+    const merk = merkHost || merkPad!;
+    if (merkHost && !pathname.startsWith("/" + merkHost)) {
+      // Alleen de check zelf staat op het merkdomein; de rest (voorwaarden, privacy) op Mooihuus.
+      if (pathname !== "/") return NextResponse.redirect(`${MOOIHUUS_URL}${pathname}${search}`, 307);
+    }
+    const headers = new Headers(req.headers);
+    headers.set("x-locale", "nl");
+    headers.set("x-pathname", pathname);
+    headers.set("x-site", "mooihuus");
+    headers.set("x-merk", merk);
+    if (merkHost && pathname === "/") {
+      const url = req.nextUrl.clone();
+      url.pathname = "/" + merk;
+      return NextResponse.rewrite(url, { request: { headers } });
+    }
+    return NextResponse.next({ request: { headers } });
+  }
 
   if (site === "woonhuus") {
     // Woonhuus is (voorlopig) alleen Nederlandstalig.

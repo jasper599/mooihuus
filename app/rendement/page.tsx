@@ -9,7 +9,7 @@ import { COMPANY } from "@/lib/company";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Rendementscheck vakantiewoning | Mooihuus",
+  title: { absolute: "Rendementscheck vakantiewoning · Rendement Vakantiehuisje" },
   description: "Indicatie van wat een vakantiewoning bij verhuur kan opleveren, met precies uitgelegd waar elk getal vandaan komt.",
   robots: { index: false, follow: false }, // blind: niet indexeren tot livegang
 };
@@ -175,7 +175,7 @@ export default async function RendementPage({ searchParams }: { searchParams: Re
         <p><b>Wat aannames zijn.</b> Het aantal verhuurde nachten ({AANNAMES.nachtenLaag}, {AANNAMES.nachtenMidden} en {AANNAMES.nachtenHoog} per jaar), de verhuurkosten ({Math.round(AANNAMES.commissieOrganisatie * 100)}% via een organisatie, {Math.round(AANNAMES.commissieZelf * 100)}% bij zelf verhuren), standaard vaste lasten ({fmt.euro0(AANNAMES.vasteLastenStandaard)} per jaar, als je niets invult) en onderhoud ({(AANNAMES.onderhoudPct * 100).toLocaleString("nl-NL")}% van de waarde per jaar) zijn aannames van Mooihuus, geen metingen van deze woning of dit park. Ze staan bij elk getal gemarkeerd.</p>
         <p><b>Wat er níet in zit.</b> Financieringslasten, belastingen (zoals inkomstenbelasting, box 3, btw of toeristenbelasting), aankoopkosten, waardeontwikkeling, leegstand door verbouwing en de regels van het park of de gemeente over verhuur en eigen gebruik. Controleer altijd bij het park en de gemeente of en hoe verhuur is toegestaan.</p>
         <p><b>Geen garantie.</b> Werkelijke opbrengsten kunnen sterk afwijken, naar boven en naar beneden. Aan de uitkomst kunnen geen rechten worden ontleend. {COMPANY.bv} ({COMPANY.handelsnaam}) is niet aansprakelijk voor beslissingen die op basis van deze indicatie worden genomen, behalve bij opzet of grove schuld.</p>
-        <p className="text-xs text-grijs">{COMPANY.handelsnaam} is een handelsnaam van {COMPANY.bv}, {COMPANY.adres}, {COMPANY.postcode}, KvK {COMPANY.kvk}. Op deze dienst is Nederlands recht van toepassing.</p>
+        <p className="text-xs text-grijs">Rendement Vakantiehuisje is een dienst van {COMPANY.handelsnaam}, een handelsnaam van {COMPANY.bv}, {COMPANY.adres}, {COMPANY.postcode}, KvK {COMPANY.kvk}. Op deze dienst is Nederlands recht van toepassing.</p>
       </section>
     </div>
   );
