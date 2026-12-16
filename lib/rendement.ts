@@ -48,11 +48,13 @@ export interface Invoer {
   vasteLasten?: number;
   eigenWeken?: number;
   verhuur?: "organisatie" | "zelf";
-  cbs?: import("./cbs").CbsBezetting | null; // officiële bezetting bungalowparken (CBS), door de pagina opgehaald
+  cbs?: import("./cbs").CbsBezetting | null;
+  prijsverloop?: import("./prijshistorie").ParkPrijsverloop | null; // officiële bezetting bungalowparken (CBS), door de pagina opgehaald
 }
 
 export interface Rapport {
   ok: boolean;
+  seizoen?: { maand: number; aandeel: number }[];
   fout?: string;
   invoer: Invoer;
   niveauPrijs: string;      // waar de huurprijzen vandaan komen (park / provincie / Nederland)
@@ -213,7 +215,18 @@ export function berekenRendement(inv: Invoer): Rapport {
       uitleg: "De huuropbrengst die je zelf opgaf. Die zetten we naast de scenario's ter vergelijking; we rekenen er niet mee." });
   }
 
-  return { ok: true, invoer: inv, niveauPrijs, aantalHuur: set.length, niveauWaarde, aantalKoop, waarde, waardeBron, scenarios, regels, datum };
+  // Toeristenbelasting: geen open bestand met tarieven per gemeente, dus uitleg in plaats van een verzonnen getal.
+  regels.push({ label: "Toeristenbelasting", waarde: "betaalt de gast", bron: "aanname",
+    uitleg: "Toeristenbelasting is een bedrag per persoon per nacht dat de gemeente heft. Meestal betaalt de gast het bovenop de huurprijs en draagt de verhuurorganisatie of jij het af, dus we rekenen het niet als kosten. Het tarief verschilt sterk per gemeente; vraag het na bij de gemeente of het park." });
+  // Eigen prijshistorie per park, zodra er genoeg dagen gemeten zijn.
+  const pv = inv.prijsverloop;
+  if (pv) {
+    const mnd = (m: string) => new Date(m + "-01").toLocaleDateString("nl-NL", { month: "long", year: "numeric" });
+    regels.push({ label: "Prijsverloop op dit park", waarde: `${euro0(pv.laagste.mediaan)} tot ${euro0(pv.hoogste.mediaan)}`, bron: "data",
+      uitleg: `Mooihuus legt sinds ${new Date(pv.vanaf).toLocaleDateString("nl-NL")} elke dag de vanaf-prijzen per nacht op dit park vast (${pv.dagen} dagen gemeten). De mediaan was het laagst in ${mnd(pv.laagste.maand)} (${euro0(pv.laagste.mediaan)}) en het hoogst in ${mnd(pv.hoogste.maand)} (${euro0(pv.hoogste.mediaan)}).` });
+  }
+  return { ok: true, invoer: inv, niveauPrijs, aantalHuur: set.length, niveauWaarde, aantalKoop, waarde, waardeBron, scenarios, regels, datum,
+    seizoen: inv.cbs?.maanden };
 }
 
 export const fmt = { euro0, pct };

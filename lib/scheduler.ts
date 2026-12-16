@@ -550,6 +550,7 @@ async function draaiDagelijks(): Promise<void> {
     await maakBackup().catch(() => {});
     await verwerkVerlopendeAdvertenties().catch(() => {});
     try { draaiUitgelicht(); } catch { /* niet fataal */ }
+    try { (await import("./prijshistorie")).legPrijzenVast(); } catch { /* niet fataal */ }
     await draaiGroeiMelding().catch(() => {});
     await draaiOpruimen().catch(() => {});
     markeer(); // pas markeren als alles klaar is (crasht het eerder, dan retry volgende tick)

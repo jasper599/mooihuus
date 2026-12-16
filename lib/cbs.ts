@@ -12,7 +12,7 @@ import path from "path";
 
 const BASE = "https://opendata.cbs.nl/ODataApi/OData";
 const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
-const FILE = path.join(DATA_DIR, "cbs-bezetting-v2.json");
+const FILE = path.join(DATA_DIR, "cbs-bezetting-v3.json");
 const GELDIG = 30 * 24 * 60 * 60 * 1000;
 
 export interface CbsBezetting {
@@ -23,6 +23,7 @@ export interface CbsBezetting {
   slaapplaatsen: number;
   bezettingPct: number;   // bezetting van slaapplaatsen, 0-1
   nachtenEquivalent: number; // bezettingPct x 365
+  maanden?: { maand: number; aandeel: number }[]; // deel van de jaarovernachtingen per maand (0-1)
 }
 
 type Waarde = { Key: string; Title: string };
@@ -117,6 +118,19 @@ async function berekenUitCbs(provincie?: string): Promise<CbsBezetting | null> {
     const pct = (nachten * 1000) / (bedden * dagen);
     if (!(pct > 0 && pct < 1)) continue;
     const periodeTitel = (a.dims.Perioden || []).find((w) => w.Key === jaar)?.Title || jaar.slice(0, 4);
+    // Seizoen: overnachtingen per maand van hetzelfde jaar en dezelfde regio.
+    let maandenUit: { maand: number; aandeel: number }[] | undefined;
+    try {
+      const mKeys = (a.dims.Perioden || []).filter((w) => w.Key.startsWith(jaar.slice(0, 4) + "MM")).map((w) => w.Key);
+      if (mKeys.length >= 12) {
+        const fM = [`RegioS eq '${regA.Key}'`, `${logiesDim} eq '${logies.Key}'`, `(${mKeys.map((m) => `Perioden eq '${m}'`).join(" or ")})`];
+        if (woonDim && totaalLanden) fM.push(`${woonDim} eq '${totaalLanden.Key}'`);
+        const rij = ((await haal(`${BASE}/82059NED/TypedDataSet?$filter=${encodeURIComponent(fM.join(" and "))}&$select=Perioden,${nachtProp.Key}`)).value || []) as any[];
+        const perM = rij.map((x) => ({ maand: Number(String(x.Perioden).slice(6, 8)), n: Number(x[nachtProp.Key]) })).filter((x) => x.maand >= 1 && x.maand <= 12 && x.n >= 0);
+        const tot = perM.reduce((t, x) => t + x.n, 0);
+        if (perM.length === 12 && tot > 0) maandenUit = perM.sort((x, y) => x.maand - y.maand).map((x) => ({ maand: x.maand, aandeel: x.n / tot }));
+      }
+    } catch { /* seizoen is optioneel */ }
     return {
       regio: regA.Title.replace(/\s*\(PV\)/, ""),
       jaar: jaar.slice(0, 4),
@@ -125,6 +139,7 @@ async function berekenUitCbs(provincie?: string): Promise<CbsBezetting | null> {
       slaapplaatsen: bedden,
       bezettingPct: pct,
       nachtenEquivalent: Math.round(pct * dagen),
+      maanden: maandenUit,
     };
   }
   return null;

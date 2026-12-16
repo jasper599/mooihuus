@@ -273,6 +273,7 @@ function MerkLayout({ merk, children }: { merk: Merk; children: React.ReactNode 
   [data-merk] .font-display{font-family:${m.fontCss} !important;letter-spacing:-.01em;}
   [data-merk] .text-bosgroen-dk,[data-merk] .text-bosgroen{color:${m.c1} !important;}
   [data-merk] .text-oranje-dk{color:${m.c2} !important;}
+  [data-merk] .bg-bosgroen{background:${m.c2} !important;}
   [data-merk] .btn-green{background:${m.c1} !important;color:#fff !important;}
   [data-merk] .btn-green:hover{filter:brightness(1.15);}
   [data-merk] .card{border-color:rgba(0,0,0,.08);box-shadow:0 1px 2px rgba(0,0,0,.04);}

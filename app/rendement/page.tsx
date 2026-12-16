@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { berekenRendement, keuzes, rendementModus, fmt, AANNAMES, type Invoer, type Bron } from "@/lib/rendement";
 import { COMPANY } from "@/lib/company";
 import { cbsBezetting } from "@/lib/cbs";
+import { parkPrijsverloop } from "@/lib/prijshistorie";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,10 @@ export default async function RendementPage({ searchParams }: { searchParams: Re
     verhuur: str(searchParams.verhuur) === "zelf" ? "zelf" : "organisatie",
   };
   const ingevuld = !!(inv.park || inv.provincie) && !!inv.personen;
-  if (ingevuld) inv.cbs = await cbsBezetting(inv.provincie);
+  if (ingevuld) {
+    inv.cbs = await cbsBezetting(inv.provincie);
+    inv.prijsverloop = parkPrijsverloop(inv.park);
+  }
   const r = ingevuld ? berekenRendement(inv) : null;
 
   const veld = "w-full rounded-lg border border-zand px-3 py-2 bg-white";
@@ -151,6 +155,30 @@ export default async function RendementPage({ searchParams }: { searchParams: Re
               </div>
             ))}
           </div>
+
+          {r.seizoen && r.seizoen.length === 12 && (
+            <div className="card mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <span className="font-semibold">Seizoen: wanneer wordt er geboekt?</span>
+                <span className={`text-xs rounded-full px-2 py-0.5 ${BRON_LABEL.data.kleur}`}>{BRON_LABEL.data.tekst}</span>
+              </div>
+              <p className="text-sm text-grijs mb-3">
+                Deel van alle overnachtingen op bungalowparken in {inv.cbs?.regio} per maand ({inv.cbs?.jaar}, CBS). Eigen gebruik in de drukke maanden kost dus meer omzet dan in de rustige.
+              </p>
+              <div className="flex items-end gap-1 h-28" aria-label="Overnachtingen per maand">
+                {r.seizoen.map((m) => {
+                  const max = Math.max(...r.seizoen!.map((x) => x.aandeel));
+                  return (
+                    <div key={m.maand} className="flex-1 flex flex-col items-center justify-end h-full">
+                      <span className="text-[10px] text-grijs">{Math.round(m.aandeel * 100)}%</span>
+                      <div className="w-full rounded-t bg-bosgroen" style={{ height: `${Math.max(4, (m.aandeel / max) * 80)}%` }} />
+                      <span className="text-[10px] text-grijs mt-1">{["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"][m.maand - 1]}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <h2 className="font-display font-bold text-xl text-bosgroen-dk mb-2">Zo komen we aan deze getallen</h2>
           <div className="space-y-2 mb-8">
