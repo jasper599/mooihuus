@@ -7,8 +7,8 @@
 // Aan/uit met env FRAUDE_CHECK:
 //   (leeg of "uit") = doet niets
 //   "test"          = draait elke 6 uur en schrijft alleen het rapport
-// Een latere stand die ook iets doet (melden, offline zetten) komt pas
-// na Jaspers akkoord.
+//   "meld"          = idem, en mailt Jasper bij NIEUWE meldingen (eenmalig per advertentie)
+// Offline zetten of de adverteerder mailen doet hij nooit zelf; dat beslist Jasper.
 //
 // Feed-woningen (makelaars via Kolibri/Realworks, partners) slaan we over:
 // die komen van bekende kantoren.
@@ -19,10 +19,14 @@ import path from "path";
 import crypto from "crypto";
 import { getListings, getUser } from "./db";
 import type { Listing } from "./types";
+import { sendEmail, renderSimpel } from "./email";
+import { COMPANY } from "./company";
 
 const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
 const RAPPORT = path.join(DATA_DIR, "fraude-rapport.json");
 const STEMPEL = path.join(DATA_DIR, "last-fraude.txt");
+const GEMELD = path.join(DATA_DIR, "fraude-gemeld.json");
+const MELD_AAN = process.env.FRAUDE_MELD_AAN || process.env.GUUS_MAIL_AAN || "jasper@luytenmakelaardij.nl";
 const INTERVAL_MS = 6 * 3600 * 1000;
 
 export type FraudeNiveau = "verdacht" | "let_op";
@@ -54,9 +58,46 @@ export interface FraudeRapport {
   meldingen: FraudeMelding[];
 }
 
-export function fraudeModus(): "uit" | "test" {
+export function fraudeModus(): "uit" | "test" | "meld" {
   const m = (process.env.FRAUDE_CHECK || "").toLowerCase();
-  return m === "test" ? "test" : "uit";
+  return m === "meld" ? "meld" : m === "test" ? "test" : "uit";
+}
+
+function esc(x: unknown): string {
+  return String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+}
+
+// Mailt Jasper alleen over advertenties die nog niet eerder gemeld zijn (of die van niveau omhoog gingen).
+async function meldNieuwe(r: FraudeRapport): Promise<void> {
+  let gemeld: Record<string, FraudeNiveau> = {};
+  try { gemeld = JSON.parse(fs.readFileSync(GEMELD, "utf8")); } catch { /* leeg */ }
+  const nieuw = r.meldingen.filter((m) => {
+    const vorig = gemeld[m.listingId];
+    return !vorig || (vorig === "let_op" && m.niveau === "verdacht");
+  });
+  if (!nieuw.length) return;
+  const blokken = nieuw.map((m) => {
+    const lijst = m.signalen.map((x) => `<li>${esc(x.uitleg)}</li>`).join("");
+    const link = `${COMPANY.website}/aanbod/${encodeURIComponent(m.listingId)}`;
+    const prijs = m.prijs ? "€ " + m.prijs.toLocaleString("nl-NL") : "geen prijs";
+    return `<div style="border:1px solid #eee;border-radius:10px;padding:12px 14px;margin:0 0 12px">
+      <p style="margin:0 0 4px"><b>${m.niveau === "verdacht" ? "Verdacht" : "Let op"}</b> · score ${m.score}</p>
+      <p style="margin:0 0 4px"><a href="${link}">${esc(m.titel)}</a> · ${esc(m.park)} · ${esc(prijs)} · ${esc(m.status)}</p>
+      <p style="margin:0 0 6px;color:#666">Geplaatst door ${esc(m.eigenaar)}</p>
+      <ul style="margin:0;padding-left:18px">${lijst}</ul></div>`;
+  }).join("");
+  const inleiding = `<p>De Fraudewachter vond ${nieuw.length} advertentie${nieuw.length === 1 ? "" : "s"} die je even moet bekijken. Ik heb niets offline gezet en niemand gemaild; dat beslis jij.</p>`;
+  const mail = renderSimpel("Fraudewachter: even kijken", inleiding + blokken);
+  await sendEmail({
+    aan: MELD_AAN,
+    onderwerp: `🚩 Fraudewachter: ${nieuw.length} advertentie${nieuw.length === 1 ? "" : "s"} om te bekijken`,
+    soort: "alert",
+    html: mail.html,
+    van: `Guus <${COMPANY.email}>`,
+  });
+  for (const m of nieuw) gemeld[m.listingId] = m.niveau;
+  fs.writeFileSync(GEMELD, JSON.stringify(gemeld), "utf8");
+  console.log(`[fraude] ${nieuw.length} nieuwe melding(en) gemaild naar Jasper`);
 }
 
 // Alleen eigen advertenties van particulieren/adverteerders.
@@ -260,7 +301,8 @@ export async function draaiFraudewachter(nu: Date): Promise<void> {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(RAPPORT, JSON.stringify(r, null, 2), "utf8");
     fs.writeFileSync(STEMPEL, r.t, "utf8");
-    console.log(`[fraude] ${r.gecontroleerd} gecontroleerd, ${r.meldingen.length} melding(en) (alleen rapport)`);
+    console.log(`[fraude] ${r.gecontroleerd} gecontroleerd, ${r.meldingen.length} melding(en) (modus ${r.modus})`);
+    if (r.modus === "meld") await meldNieuwe(r).catch((e) => console.error("[fraude] melden mislukt:", e));
   } catch (e) {
     console.error("[fraude] mislukt:", e);
   } finally {
