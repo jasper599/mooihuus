@@ -34,10 +34,10 @@ export default function Cookies() {
         gegevens met niemand en gebruiken ze niet om je te volgen op andere websites. Makelaars en aanbieders
         zien alleen totalen, zoals het aantal weergaven van hun woning.
       </p>
-      <h3>Marketing (alleen met toestemming)</h3>
+      <h3>Statistieken en marketing (alleen met toestemming)</h3>
       <p>
-        Klik je op “Accepteren”, dan laden we de Google-tag (Google Ads). Google kan dan cookies plaatsen om
-        te meten of onze advertenties werken en om advertenties te tonen. Kies je “Alleen noodzakelijk”, dan
+        Klik je op “Accepteren”, dan laden we de Google-tag voor Google Ads en Google Analytics. Google kan dan
+        cookies plaatsen om te meten hoe de site wordt gebruikt, of onze advertenties werken en om advertenties te tonen. Kies je “Alleen noodzakelijk”, dan
         laden we de Google-tag niet en wordt er niets naar Google gestuurd. Op het gebruik door Google is
         het privacybeleid van Google van toepassing.
       </p>

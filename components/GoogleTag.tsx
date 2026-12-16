@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 
 const GA_ID = "AW-807554484";
+const GA4_ID = "G-QHVPRR0LZ4";
 
 // Google-tag (Google Ads). Wordt pas geladen nadat de bezoeker in de
 // cookiemelding voor "Accepteren" heeft gekozen. Zonder die keuze komt er
@@ -31,6 +32,7 @@ export function GoogleTag() {
       document.head.appendChild(s);
       gtag("js", new Date());
       gtag("config", GA_ID);
+      gtag("config", GA4_ID); // Google Analytics 4 (property "mooihuus - GA4")
     };
 
     const heeftToestemming = () => {
