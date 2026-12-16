@@ -343,8 +343,17 @@ async function vulAgenda(nu: Date): Promise<void> {
     const slots = komendeSlots(vanaf, tot);
     let teller = leesTeller();
     for (const slot of slots) {
-      const res = await plaatsEenPost(teller, slot.toISOString());
-      if (!res.ok) break; // stop bij een fout; volgende tick pakt het weer op
+      let res = await plaatsEenPost(teller, slot.toISOString());
+      if (!res.ok && res.soort !== "woning") {
+        // Een blog- of Huusmeesters-post die steeds mislukt mag de hele kalender niet
+        // blokkeren: sla die soort deze keer over en probeer een woning op hetzelfde slot.
+        console.warn(`[social] ${res.detail}; val terug op een woning`);
+        teller += 1;
+        schrijfTeller(teller);
+        res = await plaatsEenPost(teller - (teller % SOORTEN.length), slot.toISOString());
+      }
+      if (!res.ok) { console.warn(`[social] inplannen gestopt: ${res.detail}`); break; } // volgende tick pakt het weer op
+      console.log(`[social] ingepland ${slot.toISOString()}: ${res.detail}`);
       teller += 1;
       schrijfTeller(teller);
       try {
