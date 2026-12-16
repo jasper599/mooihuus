@@ -12,7 +12,7 @@ import path from "path";
 
 const BASE = "https://opendata.cbs.nl/ODataApi/OData";
 const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
-const FILE = path.join(DATA_DIR, "cbs-bezetting.json");
+const FILE = path.join(DATA_DIR, "cbs-bezetting-v2.json");
 const GELDIG = 30 * 24 * 60 * 60 * 1000;
 
 export interface CbsBezetting {
@@ -97,16 +97,21 @@ async function berekenUitCbs(provincie?: string): Promise<CbsBezetting | null> {
   if (!regB || !slaapProp) return null;
 
   // 3) Laatste hele jaar waarvoor beide tabellen een getal hebben.
+  // 82059NED heeft jaartotalen (JJ00); 82062NED alleen maanden (MM): daar nemen we
+  // het gemiddelde aantal slaapplaatsen over de maanden van dat jaar.
   const jarenA = (a.dims.Perioden || []).filter((w) => /JJ00$/.test(w.Key)).map((w) => w.Key);
-  const jarenB = new Set((b.dims.Perioden || []).filter((w) => /JJ00$/.test(w.Key)).map((w) => w.Key));
-  const kandidaten = jarenA.filter((j) => jarenB.has(j)).sort().reverse().slice(0, 3);
+  const maandenB = (b.dims.Perioden || []).filter((w) => /MM\d\d$/.test(w.Key)).map((w) => w.Key);
+  const kandidaten = jarenA.filter((j) => maandenB.filter((m) => m.startsWith(j.slice(0, 4))).length >= 10).sort().reverse().slice(0, 3);
   for (const jaar of kandidaten) {
     const fA = [`RegioS eq '${regA.Key}'`, `Perioden eq '${jaar}'`, `${logiesDim} eq '${logies.Key}'`];
     if (woonDim && totaalLanden) fA.push(`${woonDim} eq '${totaalLanden.Key}'`);
     const rA = (await haal(`${BASE}/82059NED/TypedDataSet?$filter=${encodeURIComponent(fA.join(" and "))}&$select=${nachtProp.Key}`)).value?.[0];
-    const rB = (await haal(`${BASE}/82062NED/TypedDataSet?$filter=${encodeURIComponent(`RegioS eq '${regB.Key}' and Perioden eq '${jaar}'`)}&$select=${slaapProp.Key}`)).value?.[0];
+    const maanden = maandenB.filter((m) => m.startsWith(jaar.slice(0, 4)));
+    const fB = `RegioS eq '${regB.Key}' and (${maanden.map((m) => `Perioden eq '${m}'`).join(" or ")})`;
+    const rijenB = ((await haal(`${BASE}/82062NED/TypedDataSet?$filter=${encodeURIComponent(fB)}&$select=Perioden,${slaapProp.Key}`)).value || []) as any[];
+    const waardenB = rijenB.map((x) => Number(x?.[slaapProp.Key])).filter((n) => n > 0);
     const nachten = Number(rA?.[nachtProp.Key]);
-    const bedden = Number(rB?.[slaapProp.Key]);
+    const bedden = waardenB.length >= 10 ? waardenB.reduce((t, n) => t + n, 0) / waardenB.length : NaN;
     if (!(nachten > 0 && bedden > 0)) continue;
     const dagen = 365;
     const pct = (nachten * 1000) / (bedden * dagen);
