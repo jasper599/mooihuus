@@ -48,6 +48,7 @@ export interface Invoer {
   vasteLasten?: number;
   eigenWeken?: number;
   verhuur?: "organisatie" | "zelf";
+  cbs?: import("./cbs").CbsBezetting | null; // officiële bezetting bungalowparken (CBS), door de pagina opgehaald
 }
 
 export interface Rapport {
@@ -164,6 +165,11 @@ export function berekenRendement(inv: Invoer): Rapport {
   const vasteBron: Bron = inv.vasteLasten && inv.vasteLasten > 0 ? "invoer" : "aanname";
   const onderhoud = waarde ? waarde * AANNAMES.onderhoudPct : 0;
 
+  // Voorzichtig scenario uit CBS-data als die er is, anders de aanname.
+  const cbs = inv.cbs || null;
+  const nLaag = cbs ? cbs.nachtenEquivalent : AANNAMES.nachtenLaag;
+  const nMidden = Math.max(AANNAMES.nachtenMidden, nLaag + 20);
+  const nHoog = Math.max(AANNAMES.nachtenHoog, nMidden + 30);
   const maak = (naam: Scenario["naam"], nachtprijs: number, nachtenBasis: number): Scenario => {
     const nachten = Math.max(0, Math.min(365 - eigenNachten, nachtenBasis - Math.round(eigenNachten * 0.5)));
     const bruto = nachtprijs * nachten;
@@ -173,16 +179,18 @@ export function berekenRendement(inv: Invoer): Rapport {
       brutoPct: waarde ? bruto / waarde : null, nettoPct: waarde ? netto / waarde : null };
   };
   const scenarios = [
-    maak("Voorzichtig", p25, AANNAMES.nachtenLaag),
-    maak("Gemiddeld", p50, AANNAMES.nachtenMidden),
-    maak("Gunstig", p75, AANNAMES.nachtenHoog),
+    maak("Voorzichtig", p25, nLaag),
+    maak("Gemiddeld", p50, nMidden),
+    maak("Gunstig", p75, nHoog),
   ];
 
   const regels: Regel[] = [
     { label: "Prijs per nacht", waarde: `${euro0(p25)} / ${euro0(p50)} / ${euro0(p75)}`, bron: "data",
       uitleg: `Laag, midden en hoog (25e, 50e en 75e percentiel) van de vanaf-prijzen per nacht van ${set.length} ${niveauPrijs}, voor ${personen ? `${personen} personen (plus of min 1)` : "alle groottes"}, zoals die op ${datum.slice(0, 10)} op Mooihuus.nl stonden via onze verhuurpartners. Dit zijn vraagprijzen van verhuurders, vaak voor het laagseizoen. Werkelijke opbrengsten per nacht kunnen hoger of lager liggen.` },
-    { label: "Verhuurde nachten per jaar", waarde: `${scenarios[0].nachten} / ${scenarios[1].nachten} / ${scenarios[2].nachten}`, bron: "aanname",
-      uitleg: `Aanname van Mooihuus: ${AANNAMES.nachtenLaag}, ${AANNAMES.nachtenMidden} en ${AANNAMES.nachtenHoog} verhuurde nachten per jaar als voorzichtig, gemiddeld en gunstig scenario${eigenNachten ? `, verminderd met de helft van jouw ${eigenNachten} nachten eigen gebruik (eigen gebruik valt vaak deels in rustige periodes)` : ""}. Dit is geen meting van deze woning of dit park. De bezetting hangt sterk af van ligging, seizoen, kwaliteit, prijs en verhuurorganisatie.` },
+    ...(cbs ? [{ label: "Bezetting bungalowparken (CBS)", waarde: `${pct(cbs.bezettingPct)} ≈ ${cbs.nachtenEquivalent} nachten`, bron: "data" as Bron,
+      uitleg: `Officiële cijfers van het CBS over ${cbs.jaar}${cbs.voorlopig ? " (voorlopig)" : ""}: op huisjesterreinen in ${cbs.regio} waren ${Math.round(cbs.overnachtingen * 1000).toLocaleString("nl-NL")} overnachtingen op ${Math.round(cbs.slaapplaatsen).toLocaleString("nl-NL")} slaapplaatsen. Dat is een gemiddelde bezetting van ${pct(cbs.bezettingPct)} van alle slaapplaatsen, omgerekend ${cbs.nachtenEquivalent} nachten per jaar. Dit is de bezetting per bed, niet per huisje: een huisje dat verhuurd is maar niet vol zit, telt maar deels mee. De bezetting van een huisje zelf ligt daardoor meestal hoger. Daarom gebruiken we dit getal als voorzichtig scenario. Bron: CBS StatLine, tabellen 82059NED en 82062NED (CC BY 4.0).` }] : []),
+    { label: "Verhuurde nachten per jaar", waarde: `${scenarios[0].nachten} / ${scenarios[1].nachten} / ${scenarios[2].nachten}`, bron: "aanname" as Bron,
+      uitleg: `${cbs ? `Voorzichtig: ${nLaag} nachten, afgeleid van de CBS-bezetting hierboven. Gemiddeld en gunstig: aannames van Mooihuus van ${nMidden} en ${nHoog} nachten` : `Aanname van Mooihuus: ${AANNAMES.nachtenLaag}, ${AANNAMES.nachtenMidden} en ${AANNAMES.nachtenHoog} verhuurde nachten per jaar als voorzichtig, gemiddeld en gunstig scenario`}${eigenNachten ? `, verminderd met de helft van jouw ${eigenNachten} nachten eigen gebruik (eigen gebruik valt vaak deels in rustige periodes)` : ""}. Dit is geen meting van deze woning of dit park. De bezetting hangt sterk af van ligging, seizoen, kwaliteit, prijs en verhuurorganisatie.` },
     { label: "Kosten verhuur", waarde: `${Math.round(commissiePct * 100)}% van de huuropbrengst`, bron: "aanname",
       uitleg: inv.verhuur === "zelf"
         ? `Aanname voor zelf verhuren via een boekingsplatform: ${Math.round(AANNAMES.commissieZelf * 100)}% voor platform- en betaalkosten. Je eigen tijd en marketing rekenen we niet mee.`
