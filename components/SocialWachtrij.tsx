@@ -24,11 +24,52 @@ const LABEL: Record<string, { txt: string; cls: string }> = {
   mislukt: { txt: "Geannuleerd", cls: "text-grijs" },
 };
 
+// Voorbeeld zoals de post in de Instagram-feed van @mooi.huus komt te staan.
+// Instagram toont de foto in de eigen verhouding (tussen 4:5 en 1,91:1) en de
+// eerste ~125 tekens van de caption, met "meer" om de rest te lezen.
+function InstaVoorbeeld({ foto, tekst }: { foto?: string; tekst?: string }) {
+  const [open, setOpen] = useState(false);
+  const caption = tekst || "";
+  const kort = caption.length > 125 && !open ? caption.slice(0, 125).replace(/\s+\S*$/, "") : caption;
+  return (
+    <div className="mt-2 w-full max-w-[380px] rounded-xl border border-[#dbdbdb] bg-white text-[#262626] overflow-hidden" style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" }}>
+      <div className="flex items-center gap-2.5 px-3 py-2.5">
+        <span className="rounded-full p-[2px]" style={{ background: "linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7)" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icon.png" alt="" className="w-8 h-8 rounded-full border-2 border-white bg-white object-cover" />
+        </span>
+        <span className="text-[13.5px] font-semibold">mooi.huus</span>
+        <span className="ml-auto text-lg leading-none">···</span>
+      </div>
+      {foto ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={foto} alt="" className="w-full block bg-[#efefef]" style={{ maxHeight: 475, objectFit: "cover" }} />
+      ) : (
+        <div className="w-full aspect-square bg-[#efefef] grid place-items-center text-xs text-[#8e8e8e]">Geen foto</div>
+      )}
+      <div className="px-3 pt-2.5 pb-3">
+        <div className="flex items-center gap-3.5 text-[22px] leading-none mb-2" aria-hidden>
+          <span>♡</span><span>💬</span><span>➤</span><span className="ml-auto">🔖</span>
+        </div>
+        <div className="text-[13.5px] leading-[18px] whitespace-pre-wrap">
+          <span className="font-semibold mr-1">mooi.huus</span>
+          {kort}
+          {kort !== caption && (
+            <button type="button" onClick={() => setOpen(true)} className="text-[#8e8e8e] ml-1">... meer</button>
+          )}
+        </div>
+        <div className="text-[10.5px] uppercase tracking-wide text-[#8e8e8e] mt-1.5">Voorbeeld · nog niet geplaatst</div>
+      </div>
+    </div>
+  );
+}
+
 export function SocialWachtrij({ posts, metricool, direct = false }: { posts: Post[]; metricool: boolean; direct?: boolean }) {
   const [rows, setRows] = useState(posts);
   const [busy, setBusy] = useState("");
   const [bewerkId, setBewerkId] = useState("");
   const [concept, setConcept] = useState("");
+  const [voorbeeld, setVoorbeeld] = useState<Record<string, boolean>>({});
 
   async function doe(id: string, actie: string, extra?: Record<string, unknown>) {
     setBusy(id + actie);
@@ -137,6 +178,15 @@ export function SocialWachtrij({ posts, metricool, direct = false }: { posts: Po
                     </div>
                   )
                 )}
+                {p.status !== "geplaatst" && p.status !== "mislukt" && (
+                  <button
+                    onClick={() => setVoorbeeld((v) => ({ ...v, [p.id]: !v[p.id] }))}
+                    className="text-bosgroen text-xs underline mt-1 block"
+                  >
+                    {voorbeeld[p.id] ? "voorbeeld verbergen" : "📱 bekijk zoals op Instagram"}
+                  </button>
+                )}
+                {voorbeeld[p.id] && <InstaVoorbeeld foto={p.fotoUrl} tekst={bewerkId === p.id ? concept : p.tekst} />}
                 {p.notitie && <div className="text-xs text-[#8A2E22] mt-1">{p.notitie}</div>}
               </div>
               <div className="flex flex-wrap gap-1.5 shrink-0">
