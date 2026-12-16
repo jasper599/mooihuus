@@ -4,6 +4,7 @@ import fs from "fs";
 import path from "path";
 import { getSocialPosts, getExtraBlogPosts } from "@/lib/db";
 import { berekenTvStats, TV_DOELEN } from "@/lib/tvStats";
+import { leesFraudeRapport } from "@/lib/fraude";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,6 +53,7 @@ export async function GET(req: Request) {
     kolibri: alsIso(lees("last-kolibri.txt")),
     guusMail: alsIso(lees("last-guus-mail.txt")),
     socialGeplandTot: alsIso(lees("social-gepland-tot.txt")),
+    fraude: alsIso(lees("last-fraude.txt")),
   };
 
   let cijfers: Record<string, unknown> = {};
@@ -74,6 +76,14 @@ export async function GET(req: Request) {
       instaGepland: posts.filter((p) => p.status !== "geplaatst" && p.ingeplandVoor && Date.parse(p.ingeplandVoor) > nu).length,
       instaLaatste: posts.map((p) => p.ingeplandVoor).filter((d): d is string => !!d && Date.parse(d) <= nu).sort().pop() || null,
       laatsteBlog,
+      ...(() => {
+        const r = leesFraudeRapport();
+        return r ? {
+          fraudeVerdacht: r.meldingen.filter((m) => m.niveau === "verdacht").length,
+          fraudeLetOp: r.meldingen.filter((m) => m.niveau === "let_op").length,
+          fraudeGecontroleerd: r.gecontroleerd,
+        } : {};
+      })(),
     };
   } catch (e: any) {
     cijfers = { fout: String(e?.message || e).slice(0, 80) };

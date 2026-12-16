@@ -26,6 +26,7 @@ import { sendEmail, renderSimpel } from "./email";
 import { guusBeltJasper } from "./guus-bel";
 import { draaiOpruimen } from "./opruimen";
 import { guusDagoverzicht, guusOverzichtHtml } from "./guus-overzicht";
+import { draaiFraudewachter } from "./fraude";
 
 const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
 const STAMP_FILE = path.join(DATA_DIR, "last-onderhoud.txt");
@@ -569,6 +570,7 @@ function tick(): void {
   void draaiGuusOchtendmail(new Date()).catch(() => {});
   void draaiGroeiBellen(new Date()).catch(() => {});
   void draaiBoekhouding().catch(() => {});
+  void draaiFraudewachter(new Date()).catch(() => {}); // alleen met FRAUDE_CHECK=test, schrijft alleen een rapport
   void import("./lm-kolibri-status").then((m) => m.controleerLmTegenKolibri()).catch(() => {});
 }
 
