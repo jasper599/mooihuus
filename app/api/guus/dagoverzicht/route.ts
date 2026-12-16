@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { guusDagoverzicht } from "@/lib/guus-overzicht";
 import { volglijstVandaag } from "@/lib/volglijst";
+import { getSocialPosts } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,9 +25,11 @@ export async function GET(req: Request) {
   const o = guusDagoverzicht(uren);
   const site = (process.env.NEXTAUTH_URL || "https://www.mooihuus.nl").replace(/\/$/, "");
   const vl = await volglijstVandaag().catch(() => null);
+  const concepten = getSocialPosts().filter((p) => p.status === "concept").length;
   return NextResponse.json({
     ok: true,
     kort: o.kort,
+    instaAkkoord: concepten ? `${concepten} Instagram-post${concepten === 1 ? "" : "s"} wacht${concepten === 1 ? "" : "en"} op je akkoord: ${site}/beheer?tab=social` : "",
     volglijst: vl && vl.items.length
       ? `Instagram-volglijst van vandaag (${vl.items.length} accounts) staat klaar: ${site}/beheer/volglijst`
       : "",

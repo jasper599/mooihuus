@@ -27,6 +27,16 @@ export async function POST(req: Request) {
     const p = updateSocialPost(post.id, { status: "geplaatst", geplaatstOp: new Date().toISOString() });
     return NextResponse.json({ ok: true, status: p?.status });
   }
+  if (actie === "goedkeuren") {
+    // Akkoord van Jasper: de scheduler plaatst de post op het geplande tijdstip (of bij de eerstvolgende ronde).
+    if (post.status !== "concept") return NextResponse.json({ error: "Alleen een concept kan worden goedgekeurd." }, { status: 400 });
+    const p = updateSocialPost(post.id, { status: "goedgekeurd", notitie: undefined });
+    return NextResponse.json({ ok: true, status: p?.status });
+  }
+  if (actie === "terugnaarconcept") {
+    const p = updateSocialPost(post.id, { status: "concept" });
+    return NextResponse.json({ ok: true, status: p?.status });
+  }
   if (actie === "wachtrij") {
     const p = updateSocialPost(post.id, { status: "wachtrij", geplaatstOp: undefined });
     return NextResponse.json({ ok: true, status: p?.status });

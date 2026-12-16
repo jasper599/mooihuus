@@ -154,7 +154,8 @@ export interface Kortingscode {
   aangemaakt: string;
 }
 
-export type SocialStatus = "wachtrij" | "ingepland" | "geplaatst" | "mislukt";
+export type SocialStatus = "wachtrij" | "concept" | "goedgekeurd" | "ingepland" | "geplaatst" | "mislukt";
+// concept = wacht op akkoord van Jasper; goedgekeurd = mag op het geplande moment geplaatst worden.
 
 export interface SocialPost {
   id: string;

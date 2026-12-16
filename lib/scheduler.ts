@@ -160,7 +160,55 @@ async function draaiKolibri(nu: Date): Promise<void> {
 }
 
 let bezigSocial = false;
+// SOCIAL_KANAAL=instagram: rechtstreeks via de Instagram-API, en ALTIJD met akkoord.
+// Nieuwe posts worden een concept; alleen goedgekeurde posts worden op hun tijdstip geplaatst.
+const socialDirect = () => (process.env.SOCIAL_KANAAL || "").toLowerCase() === "instagram";
+const isJpg = (u?: string) => !!u && /\.jpe?g(\?|$)/i.test(u);
+const absoluut = (u: string) => (u.startsWith("/") ? `${SITE}${u}` : u);
+
+async function draaiSocialDirect(): Promise<void> {
+  const nu = Date.now();
+  for (const post of getSocialPosts()) {
+    if (post.status === "wachtrij") {
+      // Betaalde of handmatige post: eerst een concept dat op akkoord wacht.
+      const listing = getListing(post.listingId);
+      const foto = [post.fotoUrl, ...(listing?.fotos || [])].find(isJpg);
+      updateSocialPost(post.id, {
+        status: "concept",
+        ingeplandVoor: post.ingeplandVoor || volgendeSlot(post.prioriteit, new Date()),
+        fotoUrl: foto ? absoluut(foto) : post.fotoUrl,
+        notitie: foto ? undefined : "Geen JPEG-foto gevonden; Instagram accepteert alleen JPEG",
+      });
+      continue;
+    }
+    if (post.status !== "goedgekeurd") continue;
+    if (post.ingeplandVoor && Date.parse(post.ingeplandVoor) > nu) continue;
+    const listing = getListing(post.listingId);
+    const caption = post.tekst || listing?.titel || "Mooihuus";
+    const foto = post.fotoUrl && isJpg(post.fotoUrl) ? absoluut(post.fotoUrl) : undefined;
+    if (!foto) {
+      updateSocialPost(post.id, { status: "concept", notitie: "Geen JPEG-foto; kies een andere woning of foto" });
+      continue;
+    }
+    const r = await postToInstagram({ imageUrl: foto, caption }).catch(() => ({ ok: false, error: "verbindingsfout" } as const));
+    if ((r as any).ok) {
+      updateSocialPost(post.id, { status: "geplaatst", geplaatstOp: new Date().toISOString(), metricoolId: (r as any).id, notitie: undefined });
+      console.log(`[social] geplaatst op Instagram: ${post.id}`);
+    } else {
+      // Terug naar concept, zodat het niet blijft herhalen en Jasper de fout ziet.
+      updateSocialPost(post.id, { status: "concept", notitie: `Instagram: ${(r as any).error || "plaatsen mislukt"}` });
+      console.warn(`[social] plaatsen mislukt ${post.id}: ${(r as any).error}`);
+    }
+  }
+}
+
 async function draaiSocial(): Promise<void> {
+  if (socialDirect()) {
+    if (bezigSocial || !instagramEnabled()) return;
+    bezigSocial = true;
+    try { await draaiSocialDirect(); } finally { bezigSocial = false; }
+    return;
+  }
   if (bezigSocial || (!instagramEnabled() && !metricoolEnabled())) return;
   bezigSocial = true;
   try {
@@ -242,9 +290,9 @@ function huusCaptionSchoon(c: any): string {
 
 // Kiest de volgende te posten woning (nog nooit gepost eerst, anders langst
 // geleden gepost; uitgelichte/nieuwe krijgen voorrang).
-function kiesWoning(): any {
+function kiesWoning(extra?: (l: any) => boolean): any {
   const posts = getSocialPosts();
-  const live = getListings().filter((l) => l.status === "live" && l.categorie !== "woonhuis" && (l.fotos?.length || 0) > 0);
+  const live = getListings().filter((l) => l.status === "live" && l.categorie !== "woonhuis" && (l.fotos?.length || 0) > 0 && (!extra || extra(l)));
   if (live.length === 0) return undefined;
   const laatst = new Map<string, string>();
   for (const p of posts) {
@@ -341,6 +389,24 @@ async function vulAgenda(nu: Date): Promise<void> {
     const vanaf = new Date(Math.max(nu.getTime(), geplandTot));
     const tot = new Date(nu.getTime() + WEKEN_VOORUIT * 7 * 86400000);
     const slots = komendeSlots(vanaf, tot);
+    if (socialDirect()) {
+      // Concepten klaarzetten (woningen met een echte JPEG-foto); Jasper keurt ze goed.
+      for (const slot of slots) {
+        const w = kiesWoning((l: any) => (l.fotos || []).some(isJpg));
+        if (!w) { console.warn("[social] geen woning met JPEG-foto voor een concept"); break; }
+        const caption = (await genereerSocialCaption(w).catch(() => undefined)) || w.titel;
+        addSocialPost({
+          listingId: w.id, kanaal: "instagram", prioriteit: false, status: "concept", bron: "automatisch",
+          tekst: caption, fotoUrl: absoluut((w.fotos || []).find(isJpg)!), ingeplandVoor: slot.toISOString(),
+        });
+        console.log(`[social] concept klaargezet voor ${slot.toISOString()}: ${w.titel}`);
+        try {
+          if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+          fs.writeFileSync(GEPLAND_TOT_STAMP, String(slot.getTime()), "utf8");
+        } catch { /* niet fataal */ }
+      }
+      return;
+    }
     let teller = leesTeller();
     for (const slot of slots) {
       let res = await plaatsEenPost(teller, slot.toISOString());

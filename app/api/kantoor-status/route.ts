@@ -76,7 +76,8 @@ export async function GET(req: Request) {
       uniekVandaag: tv.uniekVandaag,
       leadsWeek: tv.dagen.slice(-7).reduce((s, d) => s + (d.leads || 0), 0),
       // Blog- en Huusmeesters-posts staan alleen in Metricool; tel daarom ook de stempel "ingepland tot" mee.
-      instaGepland: posts.filter((p) => p.status !== "geplaatst" && p.ingeplandVoor && Date.parse(p.ingeplandVoor) > nu).length
+      instaAkkoord: posts.filter((p) => p.status === "concept").length,
+      instaGepland: posts.filter((p) => p.status !== "geplaatst" && p.status !== "mislukt" && p.ingeplandVoor && Date.parse(p.ingeplandVoor) > nu).length
         + (Number(lees("social-gepland-tot.txt")) > nu ? 1 : 0),
       instaLaatste: posts.map((p) => p.ingeplandVoor).filter((d): d is string => !!d && Date.parse(d) <= nu).sort().pop() || null,
       laatsteBlog,

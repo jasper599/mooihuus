@@ -334,6 +334,7 @@ export default async function Beheer({ searchParams }: { searchParams: { tab?: s
       {tab === "social" && (
         <SocialWachtrij
           metricool={metricoolEnabled()}
+          direct={(process.env.SOCIAL_KANAAL || "").toLowerCase() === "instagram"}
           posts={getSocialPosts().map((s) => ({
             id: s.id,
             titel: getListing(s.listingId)?.titel ?? "—",
@@ -343,8 +344,10 @@ export default async function Beheer({ searchParams }: { searchParams: { tab?: s
             tekst: s.tekst,
             ingeplandVoor: s.ingeplandVoor,
             notitie: s.notitie,
+            fotoUrl: s.fotoUrl,
             aangemaakt: s.aangemaakt,
-          }))}
+          }))
+          .sort((a, b) => (a.status === "concept" ? 0 : 1) - (b.status === "concept" ? 0 : 1) || String(b.ingeplandVoor || b.aangemaakt).localeCompare(String(a.ingeplandVoor || a.aangemaakt)))}
         />
       )}
 

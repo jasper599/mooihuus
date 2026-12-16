@@ -11,17 +11,20 @@ type Post = {
   tekst?: string;
   ingeplandVoor?: string;
   notitie?: string;
+  fotoUrl?: string;
   aangemaakt: string;
 };
 
 const LABEL: Record<string, { txt: string; cls: string }> = {
   wachtrij: { txt: "In wachtrij", cls: "text-oranje-dk" },
+  concept: { txt: "Wacht op jouw akkoord", cls: "text-oranje-dk font-semibold" },
+  goedgekeurd: { txt: "Goedgekeurd, wordt op het tijdstip geplaatst", cls: "text-bosgroen" },
   ingepland: { txt: "Ingepland", cls: "text-bosgroen" },
   geplaatst: { txt: "Geplaatst ✓", cls: "text-bosgroen" },
   mislukt: { txt: "Geannuleerd", cls: "text-grijs" },
 };
 
-export function SocialWachtrij({ posts, metricool }: { posts: Post[]; metricool: boolean }) {
+export function SocialWachtrij({ posts, metricool, direct = false }: { posts: Post[]; metricool: boolean; direct?: boolean }) {
   const [rows, setRows] = useState(posts);
   const [busy, setBusy] = useState("");
   const [bewerkId, setBewerkId] = useState("");
@@ -66,8 +69,10 @@ export function SocialWachtrij({ posts, metricool }: { posts: Post[]; metricool:
 
   return (
     <div>
-      <div className={`text-sm mb-3 ${metricool ? "text-bosgroen" : "text-oranje-dk"}`}>
-        {metricool
+      <div className={`text-sm mb-3 ${direct || metricool ? "text-bosgroen" : "text-oranje-dk"}`}>
+        {direct
+          ? "✓ Instagram rechtstreeks gekoppeld. Er gaat niets online zonder jouw akkoord: Guus zet concepten klaar, jij keurt ze goed en dan plaatst hij ze op het geplande tijdstip."
+          : metricool
           ? "✓ Metricool gekoppeld — posts worden automatisch ingepland en gepubliceerd op Instagram. Je hoeft hier niets te doen; dit is puur een overzicht. Je kunt een post desgewenst nog aanpassen of annuleren."
           : "○ Metricool nog niet gekoppeld. Posts staan met voorrang in de wachtrij; plaats ze handmatig en markeer ze hier als geplaatst. (Stel de METRICOOL_-variabelen in om automatisch in te plannen.)"}
       </div>
@@ -76,7 +81,11 @@ export function SocialWachtrij({ posts, metricool }: { posts: Post[]; metricool:
           const l = LABEL[p.status] || LABEL.wachtrij;
           return (
             <div key={p.id} className="card flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
+                {p.fotoUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.fotoUrl} alt="" className="w-28 h-28 object-cover rounded-lg mb-2" loading="lazy" />
+                )}
                 <div className="flex items-center gap-2">
                   {p.prioriteit && <span className="pill bg-oranje text-white">Voorrang</span>}
                   <span className="font-display font-semibold text-bosgroen-dk truncate">{p.titel}</span>
@@ -131,9 +140,19 @@ export function SocialWachtrij({ posts, metricool }: { posts: Post[]; metricool:
                 {p.notitie && <div className="text-xs text-[#8A2E22] mt-1">{p.notitie}</div>}
               </div>
               <div className="flex flex-wrap gap-1.5 shrink-0">
+                {direct && p.status === "concept" && (
+                  <button onClick={() => doe(p.id, "goedkeuren")} disabled={!!busy} className="btn btn-green text-xs py-1 px-2">
+                    {busy === p.id + "goedkeuren" ? "…" : "✓ Goedkeuren"}
+                  </button>
+                )}
+                {direct && p.status === "goedgekeurd" && (
+                  <button onClick={() => doe(p.id, "terugnaarconcept")} disabled={!!busy} className="text-grijs text-xs underline">
+                    akkoord intrekken
+                  </button>
+                )}
                 {/* Zonder Metricool: handmatige plaatsing. Mét Metricool loopt alles
                     automatisch, dus dan alleen 'annuleren' als nood-/stopknop. */}
-                {!metricool && (
+                {!metricool && !direct && (
                   p.status !== "geplaatst" ? (
                     <button onClick={() => doe(p.id, "geplaatst")} disabled={!!busy} className="btn text-xs py-1 px-2">
                       {busy === p.id + "geplaatst" ? "…" : "Markeer geplaatst"}
