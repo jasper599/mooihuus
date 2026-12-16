@@ -347,7 +347,11 @@ export default async function Beheer({ searchParams }: { searchParams: { tab?: s
             fotoUrl: s.fotoUrl,
             aangemaakt: s.aangemaakt,
           }))
-          .sort((a, b) => (a.status === "concept" ? 0 : 1) - (b.status === "concept" ? 0 : 1) || String(b.ingeplandVoor || b.aangemaakt).localeCompare(String(a.ingeplandVoor || a.aangemaakt)))}
+          .sort((a, b) => {
+            const open = (x: { status: string }) => (x.status === "concept" || x.status === "goedgekeurd" ? 0 : 1);
+            const da = String(a.ingeplandVoor || a.aangemaakt), db = String(b.ingeplandVoor || b.aangemaakt);
+            return open(a) - open(b) || (open(a) === 0 ? da.localeCompare(db) : db.localeCompare(da));
+          })}
         />
       )}
 
