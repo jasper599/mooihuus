@@ -7,6 +7,7 @@ import { berekenRendement, keuzes, rendementModus, fmt, AANNAMES, type Invoer, t
 import { COMPANY } from "@/lib/company";
 import { cbsBezetting } from "@/lib/cbs";
 import { parkPrijsverloop } from "@/lib/prijshistorie";
+import { marktdata } from "@/lib/marktdata";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,7 @@ export default async function RendementPage({ searchParams }: { searchParams: Re
   if (ingevuld) {
     inv.cbs = await cbsBezetting(inv.provincie);
     inv.prijsverloop = parkPrijsverloop(inv.park);
+    inv.markt = marktdata(inv.park, inv.provincie);
   }
   const r = ingevuld ? berekenRendement(inv) : null;
 
@@ -202,7 +204,7 @@ export default async function RendementPage({ searchParams }: { searchParams: Re
         <h2 className="font-display font-bold text-lg text-bosgroen-dk">Belangrijk om te weten</h2>
         <p><b>Dit is een indicatie, geen taxatie of advies.</b> De Rendementscheck is een rekenvoorbeeld op basis van openbare advertentiegegevens en aannames. Het is geen taxatierapport, geen waardebepaling door een makelaar en geen financieel, fiscaal of juridisch advies. Neem geen beslissing over een aankoop, verkoop of financiering alleen op basis van deze uitkomst.</p>
         <p><b>Waar de data vandaan komt.</b> Huurprijzen zijn de vanaf-prijzen per nacht van huurwoningen die onze verhuurpartners op Mooihuus.nl aanbieden, op de dag van de berekening. Waardes zijn vraagprijzen van recreatiewoningen op Mooihuus.nl, tenzij je zelf een prijs invult. Vraagprijzen zijn geen verkoopprijzen.</p>
-        <p><b>Officiële cijfers.</b> Waar beschikbaar gebruiken we voor het voorzichtige scenario de gemiddelde bezetting van slaapplaatsen op bungalowparken in de provincie volgens het CBS (StatLine, open data onder CC BY 4.0). Dat is een gemiddelde over alle parken, niet een meting van deze woning.</p>
+        <p><b>Officiële cijfers.</b> Waar beschikbaar gebruiken we cijfers van het CBS (StatLine, open data onder CC BY 4.0) over bungalowparken in de provincie: de bezetting van slaapplaatsen (voor het voorzichtige scenario), de verdeling over de maanden, de verblijfsduur, de herkomst van gasten en de groei van vraag en aanbod. Dat zijn gemiddelden over alle parken in de provincie, geen metingen van deze woning of dit park.</p>
         <p><b>Wat aannames zijn.</b> Het aantal verhuurde nachten in het gemiddelde en gunstige scenario (minstens {AANNAMES.nachtenMidden} en {AANNAMES.nachtenHoog} per jaar, of {AANNAMES.nachtenLaag} in het voorzichtige scenario als er geen CBS-cijfer is), de verhuurkosten ({Math.round(AANNAMES.commissieOrganisatie * 100)}% via een organisatie, {Math.round(AANNAMES.commissieZelf * 100)}% bij zelf verhuren), standaard vaste lasten ({fmt.euro0(AANNAMES.vasteLastenStandaard)} per jaar, als je niets invult) en onderhoud ({(AANNAMES.onderhoudPct * 100).toLocaleString("nl-NL")}% van de waarde per jaar) zijn aannames van Mooihuus, geen metingen van deze woning of dit park. Ze staan bij elk getal gemarkeerd.</p>
         <p><b>Wat er níet in zit.</b> Financieringslasten, belastingen (zoals inkomstenbelasting, box 3, btw of toeristenbelasting), aankoopkosten, waardeontwikkeling, leegstand door verbouwing en de regels van het park of de gemeente over verhuur en eigen gebruik. Controleer altijd bij het park en de gemeente of en hoe verhuur is toegestaan.</p>
         <p><b>Geen garantie.</b> Werkelijke opbrengsten kunnen sterk afwijken, naar boven en naar beneden. Aan de uitkomst kunnen geen rechten worden ontleend. {COMPANY.bv} ({COMPANY.handelsnaam}) is niet aansprakelijk voor beslissingen die op basis van deze indicatie worden genomen, behalve bij opzet of grove schuld.</p>

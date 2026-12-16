@@ -12,7 +12,7 @@ import path from "path";
 
 const BASE = "https://opendata.cbs.nl/ODataApi/OData";
 const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), "data");
-const FILE = path.join(DATA_DIR, "cbs-bezetting-v3.json");
+const FILE = path.join(DATA_DIR, "cbs-bezetting-v4.json");
 const GELDIG = 30 * 24 * 60 * 60 * 1000;
 
 export interface CbsBezetting {
@@ -24,6 +24,11 @@ export interface CbsBezetting {
   bezettingPct: number;   // bezetting van slaapplaatsen, 0-1
   nachtenEquivalent: number; // bezettingPct x 365
   maanden?: { maand: number; aandeel: number }[]; // deel van de jaarovernachtingen per maand (0-1)
+  verblijfsduur?: number;        // gemiddeld aantal nachten per gast
+  aandeelBuitenland?: number;    // deel van de overnachtingen door buitenlandse gasten (0-1)
+  topLanden?: { land: string; aandeel: number }[]; // grootste buitenlandse herkomstlanden
+  groeiNachten?: number;         // verandering overnachtingen t.o.v. vorig jaar (bijv. 0.04 = +4%)
+  groeiBedden?: number;          // verandering slaapplaatsen (aanbod) t.o.v. vorig jaar
 }
 
 type Waarde = { Key: string; Title: string };
@@ -131,6 +136,44 @@ async function berekenUitCbs(provincie?: string): Promise<CbsBezetting | null> {
         if (perM.length === 12 && tot > 0) maandenUit = perM.sort((x, y) => x.maand - y.maand).map((x) => ({ maand: x.maand, aandeel: x.n / tot }));
       }
     } catch { /* seizoen is optioneel */ }
+    // Extra: verblijfsduur, herkomst gasten en groei t.o.v. vorig jaar.
+    let extra: Partial<CbsBezetting> = {};
+    try {
+      const vorig = `${Number(jaar.slice(0, 4)) - 1}JJ00`;
+      const gastProp = a.props.find((p) => p.Type?.startsWith("Topic") && /^gasten/i.test(String(p.Title || "").trim()));
+      const fX = [`RegioS eq '${regA.Key}'`, `${logiesDim} eq '${logies.Key}'`, `(Perioden eq '${jaar}' or Perioden eq '${vorig}')`];
+      const rijen = ((await haal(`${BASE}/82059NED/TypedDataSet?$filter=${encodeURIComponent(fX.join(" and "))}&$select=Perioden,${woonDim},${nachtProp.Key}${gastProp ? "," + gastProp.Key : ""}`)).value || []) as any[];
+      const titelLand = (k: string) => (woonDim ? a.dims[woonDim].find((w) => w.Key === k)?.Title : "") || k;
+      const dit = rijen.filter((x) => x.Perioden === jaar);
+      const tot = dit.find((x) => /^totaal landen/i.test(titelLand(x[woonDim!])));
+      const nl = dit.find((x) => titelLand(x[woonDim!]) === "Nederland");
+      const bu = dit.find((x) => /^totaal buitenland/i.test(titelLand(x[woonDim!])));
+      const nTot = Number(tot?.[nachtProp.Key]);
+      if (nTot > 0) {
+        if (gastProp && Number(tot?.[gastProp.Key]) > 0) extra.verblijfsduur = Math.round((nTot / Number(tot[gastProp.Key])) * 10) / 10;
+        const nBu = Number(bu?.[nachtProp.Key]) || (nl ? nTot - Number(nl[nachtProp.Key]) : NaN);
+        if (nBu >= 0) extra.aandeelBuitenland = nBu / nTot;
+        const landen = dit
+          .map((x) => ({ land: titelLand(x[woonDim!]), n: Number(x[nachtProp.Key]) }))
+          .filter((x) => x.n > 0 && !/^(totaal|nederland|europa|overig|amerika|azi|afrika|australi)/i.test(x.land))
+          .sort((x, y) => y.n - x.n).slice(0, 3)
+          .map((x) => ({ land: x.land, aandeel: x.n / nTot }));
+        if (landen.length) extra.topLanden = landen;
+        const totVorig = rijen.find((x) => x.Perioden === vorig && /^totaal landen/i.test(titelLand(x[woonDim!])));
+        const nVorig = Number(totVorig?.[nachtProp.Key]);
+        if (nVorig > 0) extra.groeiNachten = nTot / nVorig - 1;
+      }
+      const mVorig = maandenB.filter((m) => m.startsWith(vorig.slice(0, 4)));
+      if (mVorig.length >= 10) {
+        const fV = `RegioS eq '${regB.Key}' and (${mVorig.map((m) => `Perioden eq '${m}'`).join(" or ")})`;
+        const wv = (((await haal(`${BASE}/82062NED/TypedDataSet?$filter=${encodeURIComponent(fV)}&$select=Perioden,${slaapProp.Key}`)).value || []) as any[])
+          .map((x) => Number(x?.[slaapProp.Key])).filter((n) => n > 0);
+        if (wv.length >= 10) {
+          const bedVorig = wv.reduce((t, n) => t + n, 0) / wv.length;
+          if (bedVorig > 0) extra.groeiBedden = bedden / bedVorig - 1;
+        }
+      }
+    } catch { /* extra's zijn optioneel */ }
     return {
       regio: regA.Title.replace(/\s*\(PV\)/, ""),
       jaar: jaar.slice(0, 4),
@@ -140,6 +183,7 @@ async function berekenUitCbs(provincie?: string): Promise<CbsBezetting | null> {
       bezettingPct: pct,
       nachtenEquivalent: Math.round(pct * dagen),
       maanden: maandenUit,
+      ...extra,
     };
   }
   return null;

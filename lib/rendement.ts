@@ -49,7 +49,8 @@ export interface Invoer {
   eigenWeken?: number;
   verhuur?: "organisatie" | "zelf";
   cbs?: import("./cbs").CbsBezetting | null;
-  prijsverloop?: import("./prijshistorie").ParkPrijsverloop | null; // officiële bezetting bungalowparken (CBS), door de pagina opgehaald
+  prijsverloop?: import("./prijshistorie").ParkPrijsverloop | null;
+  markt?: import("./marktdata").Marktdata | null; // officiële bezetting bungalowparken (CBS), door de pagina opgehaald
 }
 
 export interface Rapport {
@@ -215,6 +216,24 @@ export function berekenRendement(inv: Invoer): Rapport {
       uitleg: "De huuropbrengst die je zelf opgaf. Die zetten we naast de scenario's ter vergelijking; we rekenen er niet mee." });
   }
 
+  // Extra CBS-context: verblijfsduur, herkomst, groei van vraag en aanbod.
+  const c = inv.cbs;
+  if (c?.verblijfsduur) regels.push({ label: "Gemiddelde verblijfsduur", waarde: `${c.verblijfsduur.toLocaleString("nl-NL")} nachten`, bron: "data",
+    uitleg: `Gasten op bungalowparken in ${c.regio} bleven in ${c.jaar} gemiddeld ${c.verblijfsduur.toLocaleString("nl-NL")} nachten (overnachtingen gedeeld door gasten, CBS). Korte verblijven betekenen vaker schoonmaken en wisselen; reken daarmee bij je kosten.` });
+  if (c?.aandeelBuitenland != null) regels.push({ label: "Gasten uit het buitenland", waarde: pct(c.aandeelBuitenland), bron: "data",
+    uitleg: `${pct(c.aandeelBuitenland)} van de overnachtingen op bungalowparken in ${c.regio} kwam in ${c.jaar} van buitenlandse gasten${c.topLanden?.length ? `, vooral uit ${c.topLanden.map((l) => `${l.land} (${pct(l.aandeel)})`).join(", ")}` : ""} (CBS). Handig om te weten voor je advertentie en de talen waarin je verhuurt.` });
+  if (c?.groeiNachten != null || c?.groeiBedden != null) {
+    const g = (n?: number) => (n == null ? "onbekend" : `${n >= 0 ? "+" : ""}${(n * 100).toLocaleString("nl-NL", { maximumFractionDigits: 1 })}%`);
+    regels.push({ label: "Vraag en aanbod in de regio", waarde: `vraag ${g(c.groeiNachten)} · aanbod ${g(c.groeiBedden)}`, bron: "data",
+      uitleg: `Verandering in ${c.jaar} ten opzichte van het jaar ervoor in ${c.regio}, volgens het CBS: overnachtingen op bungalowparken ${g(c.groeiNachten)} en het aantal slaapplaatsen ${g(c.groeiBedden)}. Groeit de vraag harder dan het aanbod, dan is dat gunstig voor de bezetting; andersom wordt het drukker met concurrentie.` });
+  }
+  // Eigen marktcijfers uit het koopaanbod.
+  const mk = inv.markt;
+  if (mk) {
+    const delen = [`${mk.teKoop} te koop`, mk.verkocht ? `${mk.verkocht} verkocht` : "", mk.prijsPerM2 ? `${euro0(mk.prijsPerM2)} per m²` : ""].filter(Boolean);
+    regels.push({ label: `Koopmarkt ${mk.niveau}`, waarde: delen.join(" · "), bron: "data",
+      uitleg: `Uit het aanbod op Mooihuus ${mk.niveau}: ${mk.teKoop} recreatiewoningen te koop${mk.verkocht ? ` en ${mk.verkocht} als verkocht gemarkeerd` : ""}.${mk.prijsPerM2 ? ` De mediaan van de vraagprijs per m² is ${euro0(mk.prijsPerM2)} (op basis van ${mk.m2Aantal} woningen met een opgegeven oppervlakte).` : ""}${mk.dagenOnline != null ? ` Woningen die nu te koop staan, staan gemiddeld (mediaan) ${mk.dagenOnline} dagen online. Dat zegt iets over hoe snel je er later weer vanaf komt.` : ""} Vraagprijzen zijn geen verkoopprijzen.` });
+  }
   // Toeristenbelasting: geen open bestand met tarieven per gemeente, dus uitleg in plaats van een verzonnen getal.
   regels.push({ label: "Toeristenbelasting", waarde: "betaalt de gast", bron: "aanname",
     uitleg: "Toeristenbelasting is een bedrag per persoon per nacht dat de gemeente heft. Meestal betaalt de gast het bovenop de huurprijs en draagt de verhuurorganisatie of jij het af, dus we rekenen het niet als kosten. Het tarief verschilt sterk per gemeente; vraag het na bij de gemeente of het park." });
