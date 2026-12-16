@@ -32,11 +32,11 @@ export interface Soort {
 export const SOORTEN: Soort[] = [
   { slug: "boomhut", naam: "Boomhutten", emoji: "🌳", zin: "Slapen tussen de takken", re: /boom ?hut|treehouse|boomhuis|in de bomen/i },
   { slug: "woonboot", naam: "Op het water", emoji: "⛵", zin: "Wakker worden op het water", re: /woonboot|houseboat|drijvend|waterlodge|water ?villa|botel|op het water/i },
-  { slug: "molen", naam: "Molens en torens", emoji: "🏰", zin: "Logeren in een monument", re: /\bmolen\b|vuurtoren|\btoren\b|kasteel|stolp|kerk/i },
+  { slug: "molen", naam: "Molens en torens", emoji: "🏰", zin: "Logeren in een monument", re: /\bmolen\b|vuurtoren|\btoren\b|kasteel|stolp|\bkerk\b/i },
   { slug: "tiny", naam: "Tiny houses", emoji: "🛖", zin: "Klein, slim en knus", re: /tiny ?house|tiny ?home|pipowagen|pipo|kabouter|hobbit|cocoon/i },
   { slug: "glamping", naam: "Glamping", emoji: "⛺", zin: "Kamperen met luxe", re: /glamp|safari ?tent|lodge ?tent|yurt|joert|bell ?tent|tipi/i },
   { slug: "wellness", naam: "Met wellness", emoji: "♨️", zin: "Eigen sauna of hottub", re: /sauna|hot ?tub|jacuzzi|bubbelbad|wellness|whirlpool/i },
-  { slug: "strand", naam: "Bij het strand", emoji: "🏖️", zin: "Zand tussen je tenen", re: /strand|duin|aan zee|zeezicht|kust/i },
+  { slug: "strand", naam: "Bij het strand", emoji: "🏖️", zin: "Zand tussen je tenen", re: /strand|\bduinen?\b|aan zee|zeezicht|\bkust/i },
   { slug: "water", naam: "Aan het water", emoji: "🌊", zin: "Met je voeten in het water", re: /aan het water|waterfront|eigen steiger|aan het meer|aan de plas|vaarwater/i },
 ];
 
