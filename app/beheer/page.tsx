@@ -337,7 +337,7 @@ export default async function Beheer({ searchParams }: { searchParams: { tab?: s
           direct={(process.env.SOCIAL_KANAAL || "").toLowerCase() === "instagram"}
           posts={getSocialPosts().map((s) => ({
             id: s.id,
-            titel: getListing(s.listingId)?.titel ?? "—",
+            titel: s.onderwerp ?? getListing(s.listingId)?.titel ?? "—",
             status: s.status,
             prioriteit: s.prioriteit,
             bron: s.bron,

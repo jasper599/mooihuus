@@ -167,7 +167,9 @@ export interface SocialPost {
   paymentId?: string;
   tekst?: string;            // voorgestelde caption
   fotoUrl?: string;          // eerste foto van de woning
-  metricoolId?: string;      // id bij Metricool na inplannen
+  metricoolId?: string;      // id bij Metricool na inplannen (of Instagram-media-id)
+  soort?: "woning" | "huur" | "park" | "tip" | "huusmeester"; // soort post (afwisseling)
+  onderwerp?: string;        // titel in beheer als het geen woning-post is
   ingeplandVoor?: string;    // ISO datum/tijd van de geplande post
   notitie?: string;
   aangemaakt: string;

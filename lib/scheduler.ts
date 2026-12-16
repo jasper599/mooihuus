@@ -16,6 +16,7 @@ import { getBlogPosts } from "./blog";
 import { addBlogPost, addSocialPost, getSocialPosts, updateSocialPost, getListing, getListings, updateListing } from "./db";
 import { genereerBlogpost } from "./blog-generator";
 import { genereerSocialCaption } from "./social-caption";
+import { vraagAnthropic } from "./anthropic";
 import { syncMarinaparken } from "./marinaparken-feed";
 import { syncAlleTradeTracker } from "./tradetracker-feed";
 import { syncKolibri } from "./feed-import";
@@ -378,6 +379,62 @@ function komendeSlots(vanaf: Date, tot: Date): Date[] {
 // Houdt de contentkalender ~3 weken vooruit gevuld: plant op elk nog-leeg
 // ma/wo/vr-slot één post in (rouleren woning/blog/huusmeester). Zo staat alles
 // ruim van tevoren in Metricool én in je beheer, en kun je het nog aanpassen.
+// ---- Afwisselende concepten voor directe Instagram (alleen JPEG-foto's van echte woningen) ----
+const DIRECT_SOORTEN = ["woning", "tip", "huur", "park", "huusmeester"] as const;
+type Concept = { listingId: string; soort: (typeof DIRECT_SOORTEN)[number]; tekst: string; fotoUrl: string; onderwerp?: string };
+const jpgVan = (l: any) => (l?.fotos || []).find(isJpg) as string | undefined;
+function willekeurigeFotoWoning(): any {
+  const kand = getListings().filter((l) => l.status === "live" && l.categorie !== "woonhuis" && jpgVan(l));
+  return kand.length ? kand[Math.floor(Math.random() * kand.length)] : undefined;
+}
+async function aiCaption(opdracht: string): Promise<string | undefined> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return undefined;
+  const r = await vraagAnthropic(key, {
+    system: "Je schrijft Instagram-captions voor Mooihuus.nl, het platform voor recreatiewoningen en vakantiehuizen in Nederland. Nederlands, warm en kort (max 600 tekens). Begin met een pakkende eerste regel. Geen gedachtestreepjes. Geen verzonnen feiten of prijzen. Sluit af met 'link in bio' en 3 tot 5 hashtags.",
+    messages: [{ role: "user", content: opdracht }], max_tokens: 500, voorkeur: "haiku",
+  }).catch(() => ({} as any));
+  return r?.text?.trim() || undefined;
+}
+async function maakConcept(teller: number): Promise<Concept | null> {
+  const soort = DIRECT_SOORTEN[teller % DIRECT_SOORTEN.length];
+  const ronde = Math.floor(teller / DIRECT_SOORTEN.length);
+  if (soort === "woning" || soort === "huur") {
+    const doel = soort === "huur" ? "huur" : "koop";
+    const w = kiesWoning((l: any) => l.doel === doel && !!jpgVan(l)) || kiesWoning((l: any) => !!jpgVan(l));
+    if (!w) return null;
+    const tekst = (await genereerSocialCaption(w).catch(() => undefined)) || w.titel;
+    return { listingId: w.id, soort, tekst, fotoUrl: absoluut(jpgVan(w)!) };
+  }
+  if (soort === "park") {
+    const perPark = new Map<string, any[]>();
+    for (const l of getListings()) {
+      if (l.status !== "live" || l.categorie === "woonhuis" || !l.park || !jpgVan(l)) continue;
+      const a = perPark.get(l.park) || []; a.push(l); perPark.set(l.park, a);
+    }
+    const parken = Array.from(perPark.entries()).filter(([, ls]) => ls.length >= 3).sort((a, b) => b[1].length - a[1].length);
+    if (!parken.length) return null;
+    const [park, ls] = parken[ronde % parken.length];
+    const voorbeeld = ls[0];
+    const tekst = (await aiCaption(`Schrijf een caption die het park "${park}" in ${voorbeeld.provincie || "Nederland"} in de spotlight zet. Op Mooihuus staan nu ${ls.length} woningen op dit park (koop en/of huur). Noem geen voorzieningen die je niet zeker weet.`))
+      || `📍 Park in de spotlight: ${park}\n\nOp Mooihuus vind je nu ${ls.length} woningen op ${park} in ${voorbeeld.provincie || "Nederland"}.\n\nBekijk ze via de link in bio.\n\n#mooihuus #vakantiepark #recreatiewoning`;
+    return { listingId: voorbeeld.id, soort, tekst, fotoUrl: absoluut(jpgVan(voorbeeld)!), onderwerp: `Park in de spotlight: ${park}` };
+  }
+  if (soort === "tip") {
+    const blogs = getBlogPosts();
+    const foto = willekeurigeFotoWoning();
+    if (!blogs.length || !foto) return null;
+    const p: any = blogs[ronde % blogs.length];
+    return { listingId: foto.id, soort, tekst: blogCaptionSchoon(p), fotoUrl: absoluut(jpgVan(foto)!), onderwerp: `Tip: ${p.titel}` };
+  }
+  // huusmeester
+  const cats = HUUSMEESTERS_CATEGORIEEN;
+  const foto = willekeurigeFotoWoning();
+  if (!cats.length || !foto) return null;
+  const c: any = cats[ronde % cats.length];
+  return { listingId: foto.id, soort: "huusmeester", tekst: huusCaptionSchoon(c), fotoUrl: absoluut(jpgVan(foto)!), onderwerp: `Huusmeesters: ${c.titel}` };
+}
+
 let bezigOrganisch = false;
 async function vulAgenda(nu: Date): Promise<void> {
   if (process.env.SOCIAL_AUTO !== "1") return;
@@ -390,16 +447,15 @@ async function vulAgenda(nu: Date): Promise<void> {
     const tot = new Date(nu.getTime() + WEKEN_VOORUIT * 7 * 86400000);
     const slots = komendeSlots(vanaf, tot);
     if (socialDirect()) {
-      // Concepten klaarzetten (woningen met een echte JPEG-foto); Jasper keurt ze goed.
+      // Concepten klaarzetten met afwisseling; Jasper keurt ze goed (1x per week herinnering).
+      let tel = leesTeller();
       for (const slot of slots) {
-        const w = kiesWoning((l: any) => (l.fotos || []).some(isJpg));
-        if (!w) { console.warn("[social] geen woning met JPEG-foto voor een concept"); break; }
-        const caption = (await genereerSocialCaption(w).catch(() => undefined)) || w.titel;
-        addSocialPost({
-          listingId: w.id, kanaal: "instagram", prioriteit: false, status: "concept", bron: "automatisch",
-          tekst: caption, fotoUrl: absoluut((w.fotos || []).find(isJpg)!), ingeplandVoor: slot.toISOString(),
-        });
-        console.log(`[social] concept klaargezet voor ${slot.toISOString()}: ${w.titel}`);
+        const c = await maakConcept(tel).catch((e) => { console.warn(`[social] concept mislukt: ${e}`); return null; });
+        tel += 1;
+        schrijfTeller(tel);
+        if (!c) continue;
+        addSocialPost({ ...c, kanaal: "instagram", prioriteit: false, status: "concept", bron: "automatisch", ingeplandVoor: slot.toISOString() });
+        console.log(`[social] concept (${c.soort}) klaargezet voor ${slot.toISOString()}: ${c.onderwerp || c.listingId}`);
         try {
           if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
           fs.writeFileSync(GEPLAND_TOT_STAMP, String(slot.getTime()), "utf8");
