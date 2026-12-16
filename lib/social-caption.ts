@@ -9,6 +9,7 @@
 import type { Listing } from "./types";
 import { euro, prijsSuffix } from "./format";
 import { vraagAnthropic } from "./anthropic";
+import { stijlPrompt, zonderStreepjes } from "./social-stijl";
 
 const MAX = 700;
 
@@ -146,7 +147,8 @@ export async function genereerSocialCaption(listing: Listing, nu: Date = new Dat
     `- Schrijf NOOIT een volledige URL of webadres uit (dus niet "${merk.toLowerCase()}/..." of "https://..."). Noem alleen de merknaam "${merk}" en "link in bio".\n` +
     `- GEEN hashtags. GEEN verzonnen kenmerken. GEEN beloftes over rendement of waardestijging. GEEN telefoonnummers.\n` +
     `- Maak elke zin volledig af; eindig niet halverwege een zin of woord.\n` +
-    `- Maximaal ~110 woorden.\n\n` +
+    `- Maximaal ~110 woorden.\n` +
+    stijlPrompt() + `\n` +
     `Geef ALLEEN de kale caption terug — geen aanhalingstekens, geen kop, geen toelichting.`;
 
   const r = await vraagAnthropic(key, {
@@ -159,6 +161,6 @@ export async function genereerSocialCaption(listing: Listing, nu: Date = new Dat
     timeoutMs: 20000,
     nuMs: nu.getTime(),
   });
-  if (!r.text) return socialCaptionTemplate(listing);
-  return normaliseer(r.text, listing);
+  if (!r.text) return zonderStreepjes(socialCaptionTemplate(listing));
+  return zonderStreepjes(normaliseer(r.text, listing));
 }

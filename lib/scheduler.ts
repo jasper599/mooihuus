@@ -17,6 +17,7 @@ import { addBlogPost, addSocialPost, getSocialPosts, updateSocialPost, getListin
 import { genereerBlogpost } from "./blog-generator";
 import { genereerSocialCaption } from "./social-caption";
 import { vraagAnthropic } from "./anthropic";
+import { stijlPrompt, zonderStreepjes } from "./social-stijl";
 import { syncMarinaparken } from "./marinaparken-feed";
 import { syncAlleTradeTracker } from "./tradetracker-feed";
 import { syncKolibri } from "./feed-import";
@@ -182,10 +183,13 @@ async function draaiSocialDirect(): Promise<void> {
       });
       continue;
     }
+    if (post.status === "concept" && post.tekst && /[—–]/.test(post.tekst)) {
+      updateSocialPost(post.id, { tekst: zonderStreepjes(post.tekst) });
+    }
     if (post.status !== "goedgekeurd") continue;
     if (post.ingeplandVoor && Date.parse(post.ingeplandVoor) > nu) continue;
     const listing = getListing(post.listingId);
-    const caption = post.tekst || listing?.titel || "Mooihuus";
+    const caption = zonderStreepjes(post.tekst || listing?.titel || "Mooihuus");
     const foto = post.fotoUrl && isJpg(post.fotoUrl) ? absoluut(post.fotoUrl) : undefined;
     if (!foto) {
       updateSocialPost(post.id, { status: "concept", notitie: "Geen JPEG-foto; kies een andere woning of foto" });
@@ -318,14 +322,14 @@ async function plaatsEenPost(teller: number, publishAt: string): Promise<{ soort
     const blogs = getBlogPosts();
     if (blogs.length > 0) {
       const p: any = blogs[Math.floor(teller / SOORTEN.length) % blogs.length];
-      const r: any = await scheduleInstagramPost({ tekst: blogCaptionSchoon(p), fotoUrl: `${SITE}/social/blog/${p.slug}`, publishAt }).catch(() => ({ ok: false, error: "verbindingsfout" }));
+      const r: any = await scheduleInstagramPost({ tekst: zonderStreepjes(blogCaptionSchoon(p)), fotoUrl: `${SITE}/social/blog/${p.slug}`, publishAt }).catch(() => ({ ok: false, error: "verbindingsfout" }));
       return { soort, ok: !!r.ok, detail: r.ok ? `blog: ${p.titel}` : `blog mislukt: ${r.error}` };
     }
   } else if (soort === "huusmeester") {
     const cats = HUUSMEESTERS_CATEGORIEEN;
     if (cats.length > 0) {
       const c: any = cats[Math.floor(teller / SOORTEN.length) % cats.length];
-      const r: any = await scheduleInstagramPost({ tekst: huusCaptionSchoon(c), fotoUrl: `${SITE}/social/huusmeester/${huusmeesterSlug(c.titel)}`, publishAt }).catch(() => ({ ok: false, error: "verbindingsfout" }));
+      const r: any = await scheduleInstagramPost({ tekst: zonderStreepjes(huusCaptionSchoon(c)), fotoUrl: `${SITE}/social/huusmeester/${huusmeesterSlug(c.titel)}`, publishAt }).catch(() => ({ ok: false, error: "verbindingsfout" }));
       return { soort, ok: !!r.ok, detail: r.ok ? `huusmeester: ${c.titel}` : `huusmeester mislukt: ${r.error}` };
     }
   }
@@ -391,10 +395,10 @@ async function aiCaption(opdracht: string): Promise<string | undefined> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return undefined;
   const r = await vraagAnthropic(key, {
-    system: "Je schrijft Instagram-captions voor Mooihuus.nl, het platform voor recreatiewoningen en vakantiehuizen in Nederland. Nederlands, warm en kort (max 600 tekens). Begin met een pakkende eerste regel. Geen gedachtestreepjes. Geen verzonnen feiten of prijzen. Sluit af met 'link in bio' en 3 tot 5 hashtags.",
+    system: "Je schrijft Instagram-captions voor Mooihuus.nl, het platform voor recreatiewoningen en vakantiehuizen in Nederland. Nederlands, warm en kort (max 600 tekens). Begin met een pakkende eerste regel. Geen verzonnen feiten of prijzen. Sluit af met 'link in bio' en 3 tot 5 hashtags.\nHuisstijl:\n" + stijlPrompt(),
     messages: [{ role: "user", content: opdracht }], max_tokens: 500, voorkeur: "haiku",
   }).catch(() => ({} as any));
-  return r?.text?.trim() || undefined;
+  return r?.text ? zonderStreepjes(r.text.trim()) : undefined;
 }
 async function maakConcept(teller: number): Promise<Concept | null> {
   const soort = DIRECT_SOORTEN[teller % DIRECT_SOORTEN.length];
@@ -425,14 +429,14 @@ async function maakConcept(teller: number): Promise<Concept | null> {
     const foto = willekeurigeFotoWoning();
     if (!blogs.length || !foto) return null;
     const p: any = blogs[ronde % blogs.length];
-    return { listingId: foto.id, soort, tekst: blogCaptionSchoon(p), fotoUrl: absoluut(jpgVan(foto)!), onderwerp: `Tip: ${p.titel}` };
+    return { listingId: foto.id, soort, tekst: zonderStreepjes(blogCaptionSchoon(p)), fotoUrl: absoluut(jpgVan(foto)!), onderwerp: `Tip: ${p.titel}` };
   }
   // huusmeester
   const cats = HUUSMEESTERS_CATEGORIEEN;
   const foto = willekeurigeFotoWoning();
   if (!cats.length || !foto) return null;
   const c: any = cats[ronde % cats.length];
-  return { listingId: foto.id, soort: "huusmeester", tekst: huusCaptionSchoon(c), fotoUrl: absoluut(jpgVan(foto)!), onderwerp: `Huusmeesters: ${c.titel}` };
+  return { listingId: foto.id, soort: "huusmeester", tekst: zonderStreepjes(huusCaptionSchoon(c)), fotoUrl: absoluut(jpgVan(foto)!), onderwerp: `Huusmeesters: ${c.titel}` };
 }
 
 let bezigOrganisch = false;

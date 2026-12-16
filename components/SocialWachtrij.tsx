@@ -12,6 +12,7 @@ type Post = {
   ingeplandVoor?: string;
   notitie?: string;
   fotoUrl?: string;
+  fotoKeuze?: string[];
   aangemaakt: string;
 };
 
@@ -43,7 +44,7 @@ function InstaVoorbeeld({ foto, tekst }: { foto?: string; tekst?: string }) {
       </div>
       {foto ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={foto} alt="" className="w-full block bg-[#efefef]" style={{ maxHeight: 475, objectFit: "cover" }} />
+        <img src={foto} alt="" className="w-full block bg-[#efefef]" />
       ) : (
         <div className="w-full aspect-square bg-[#efefef] grid place-items-center text-xs text-[#8e8e8e]">Geen foto</div>
       )}
@@ -70,6 +71,10 @@ export function SocialWachtrij({ posts, metricool, direct = false }: { posts: Po
   const [bewerkId, setBewerkId] = useState("");
   const [concept, setConcept] = useState("");
   const [voorbeeld, setVoorbeeld] = useState<Record<string, boolean>>({});
+  const [fotoOpen, setFotoOpen] = useState("");
+  const [opmOpen, setOpmOpen] = useState("");
+  const [opm, setOpm] = useState("");
+  const [onthoud, setOnthoud] = useState(false);
 
   async function doe(id: string, actie: string, extra?: Record<string, unknown>) {
     setBusy(id + actie);
@@ -89,6 +94,7 @@ export function SocialWachtrij({ posts, metricool, direct = false }: { posts: Po
                 status: d.status ?? r.status,
                 ingeplandVoor: d.ingeplandVoor ?? r.ingeplandVoor,
                 tekst: d.tekst ?? r.tekst,
+                fotoUrl: d.fotoUrl ?? r.fotoUrl,
               }
             : r
         )
@@ -185,6 +191,39 @@ export function SocialWachtrij({ posts, metricool, direct = false }: { posts: Po
                   >
                     {voorbeeld[p.id] ? "voorbeeld verbergen" : "📱 bekijk zoals op Instagram"}
                   </button>
+                )}
+                {(p.status === "concept" || p.status === "goedgekeurd") && (
+                  <div className="flex flex-wrap gap-3 mt-1">
+                    {(p.fotoKeuze?.length || 0) > 1 && (
+                      <button onClick={() => setFotoOpen(fotoOpen === p.id ? "" : p.id)} className="text-bosgroen text-xs underline">📷 andere foto</button>
+                    )}
+                    <button onClick={() => { setOpmOpen(opmOpen === p.id ? "" : p.id); setOpm(""); setOnthoud(false); }} className="text-bosgroen text-xs underline">💬 opmerking voor Guus</button>
+                  </div>
+                )}
+                {fotoOpen === p.id && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {(p.fotoKeuze || []).map((u) => (
+                      <button key={u} onClick={() => doe(p.id, "foto", { fotoUrl: u })} disabled={!!busy}
+                        className={`rounded-md overflow-hidden border-2 ${u === p.fotoUrl ? "border-bosgroen" : "border-transparent"}`}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={u} alt="" className="w-20 h-20 object-cover" loading="lazy" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {opmOpen === p.id && (
+                  <div className="mt-2 max-w-md">
+                    <textarea value={opm} onChange={(e) => setOpm(e.target.value)} rows={3} className="field w-full text-sm"
+                      placeholder="Bijv. korter, minder emoji, noem het zwembad, geen 'link in bio' op de eerste regel…" />
+                    <label className="flex items-center gap-1.5 text-xs text-grijs mt-1">
+                      <input type="checkbox" checked={onthoud} onChange={(e) => setOnthoud(e.target.checked)} />
+                      Onthoud dit voor alle volgende posts
+                    </label>
+                    <button onClick={async () => { await doe(p.id, "opmerking", { opmerking: opm, onthoud }); setOpmOpen(""); }}
+                      disabled={!!busy || !opm.trim()} className="btn text-xs py-1 px-2 mt-1.5">
+                      {busy === p.id + "opmerking" ? "Guus past aan…" : "Pas caption aan"}
+                    </button>
+                  </div>
                 )}
                 {voorbeeld[p.id] && <InstaVoorbeeld foto={p.fotoUrl} tekst={bewerkId === p.id ? concept : p.tekst} />}
                 {p.notitie && <div className="text-xs text-[#8A2E22] mt-1">{p.notitie}</div>}

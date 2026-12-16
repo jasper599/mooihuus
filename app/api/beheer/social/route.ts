@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { getSocialPost, updateSocialPost, getListing } from "@/lib/db";
 import { metricoolEnabled, scheduleInstagramPost, volgendeSlot } from "@/lib/metricool";
 import { genereerSocialCaption } from "@/lib/social-caption";
+import { herschrijfCaption, onthoudStijlRegel, zonderStreepjes } from "@/lib/social-stijl";
 
 // Beheeracties op de social-wachtrij:
 //  - geplaatst    : markeer als handmatig geplaatst
@@ -26,6 +27,26 @@ export async function POST(req: Request) {
   if (actie === "geplaatst") {
     const p = updateSocialPost(post.id, { status: "geplaatst", geplaatstOp: new Date().toISOString() });
     return NextResponse.json({ ok: true, status: p?.status });
+  }
+  if (actie === "foto") {
+    // Andere foto kiezen: alleen een JPEG van dezelfde woning (Instagram accepteert alleen JPEG).
+    const listing = getListing(post.listingId);
+    const site = (process.env.NEXTAUTH_URL || "https://www.mooihuus.nl").replace(/\/$/, "");
+    const abs = (u: string) => (u.startsWith("/") ? site + u : u);
+    const keuze = (listing?.fotos || []).filter((u) => /\.jpe?g(\?|$)/i.test(u)).map(abs);
+    const gekozen = String(b.fotoUrl || "");
+    if (!keuze.includes(gekozen)) return NextResponse.json({ error: "Kies een foto van deze woning." }, { status: 400 });
+    const p = updateSocialPost(post.id, { fotoUrl: gekozen });
+    return NextResponse.json({ ok: true, fotoUrl: p?.fotoUrl });
+  }
+  if (actie === "opmerking") {
+    // Opmerking van Jasper: Guus past de caption aan; met 'onthoud' geldt het voortaan voor alle posts.
+    const opm = String(b.opmerking || "").trim().slice(0, 500);
+    if (!opm) return NextResponse.json({ error: "Lege opmerking." }, { status: 400 });
+    if (b.onthoud) onthoudStijlRegel(opm);
+    const tekst = await herschrijfCaption(post.tekst || "", opm);
+    const p = updateSocialPost(post.id, { tekst: zonderStreepjes(tekst) });
+    return NextResponse.json({ ok: true, tekst: p?.tekst });
   }
   if (actie === "goedkeuren") {
     // Akkoord van Jasper: de scheduler plaatst de post op het geplande tijdstip (of bij de eerstvolgende ronde).

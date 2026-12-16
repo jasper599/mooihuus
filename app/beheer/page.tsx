@@ -345,6 +345,10 @@ export default async function Beheer({ searchParams }: { searchParams: { tab?: s
             ingeplandVoor: s.ingeplandVoor,
             notitie: s.notitie,
             fotoUrl: s.fotoUrl,
+            fotoKeuze: (getListing(s.listingId)?.fotos || [])
+              .filter((u) => /\.jpe?g(\?|$)/i.test(u))
+              .map((u) => (u.startsWith("/") ? (process.env.NEXTAUTH_URL || "https://www.mooihuus.nl").replace(/\/$/, "") + u : u))
+              .slice(0, 12),
             aangemaakt: s.aangemaakt,
           }))
           .sort((a, b) => {
