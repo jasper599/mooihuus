@@ -6,7 +6,7 @@
 //
 // Aan/uit met env FRAUDE_CHECK:
 //   (leeg of "uit") = doet niets
-//   "test"          = draait elke 6 uur en schrijft alleen het rapport
+//   "test"          = draait één keer per week en schrijft alleen het rapport
 //   "meld"          = idem, en mailt Jasper bij NIEUWE meldingen (eenmalig per advertentie)
 // Offline zetten of de adverteerder mailen doet hij nooit zelf; dat beslist Jasper.
 //
@@ -27,7 +27,8 @@ const RAPPORT = path.join(DATA_DIR, "fraude-rapport.json");
 const STEMPEL = path.join(DATA_DIR, "last-fraude.txt");
 const GEMELD = path.join(DATA_DIR, "fraude-gemeld.json");
 const MELD_AAN = process.env.FRAUDE_MELD_AAN || process.env.GUUS_MAIL_AAN || "jasper@luytenmakelaardij.nl";
-const INTERVAL_MS = 6 * 3600 * 1000;
+const INTERVAL_MS = 7 * 86400 * 1000; // één keer per week
+const GEZIEN = path.join(DATA_DIR, "fraude-gezien.json"); // advertenties die al eens gecontroleerd zijn
 
 export type FraudeNiveau = "verdacht" | "let_op";
 
@@ -54,8 +55,9 @@ export interface FraudeMelding {
 export interface FraudeRapport {
   t: string;
   modus: string;
-  gecontroleerd: number;
+  gecontroleerd: number; // aantal nieuwe advertenties deze ronde
   meldingen: FraudeMelding[];
+  nieuweIds?: string[];
 }
 
 export function fraudeModus(): "uit" | "test" | "meld" {
@@ -220,8 +222,12 @@ export function controleerAlles(): FraudeRapport {
   const eigen = alle.filter(isEigen);
   // Kijk naar wat nog relevant is: live, wacht op betaling of concept, laatste 60 dagen of live.
   const nu = Date.now();
+  // Alleen advertenties die nieuw zijn sinds de vorige ronde.
+  let gezien: string[] = [];
+  try { gezien = JSON.parse(fs.readFileSync(GEZIEN, "utf8")); } catch { /* eerste ronde */ }
+  const al = new Set(gezien);
   const teControleren = eigen.filter(
-    (l) => l.status === "live" || nu - Date.parse(l.aangemaakt || "") < 60 * 86400000
+    (l) => !al.has(l.id) && (l.status === "live" || nu - Date.parse(l.aangemaakt || "") < 60 * 86400000)
   );
 
   // Foto-index over ALLE advertenties (ook feeds), zodat een gestolen makelaarsfoto opvalt.
@@ -274,7 +280,7 @@ export function controleerAlles(): FraudeRapport {
     });
   }
   meldingen.sort((a, b) => b.score - a.score);
-  return { t: new Date().toISOString(), modus: fraudeModus(), gecontroleerd: teControleren.length, meldingen };
+  return { t: new Date().toISOString(), modus: fraudeModus(), gecontroleerd: teControleren.length, meldingen, nieuweIds: teControleren.map((l) => l.id) } as FraudeRapport;
 }
 
 export function leesFraudeRapport(): FraudeRapport | null {
@@ -301,7 +307,15 @@ export async function draaiFraudewachter(nu: Date): Promise<void> {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(RAPPORT, JSON.stringify(r, null, 2), "utf8");
     fs.writeFileSync(STEMPEL, r.t, "utf8");
-    console.log(`[fraude] ${r.gecontroleerd} gecontroleerd, ${r.meldingen.length} melding(en) (modus ${r.modus})`);
+    // Onthoud welke advertenties gecontroleerd zijn, zodat de volgende ronde alleen nieuwe bekijkt.
+    try {
+      let gezien: string[] = [];
+      try { gezien = JSON.parse(fs.readFileSync(GEZIEN, "utf8")); } catch { /* leeg */ }
+      const set = new Set(gezien);
+      for (const id of r.nieuweIds || []) set.add(id);
+      fs.writeFileSync(GEZIEN, JSON.stringify(Array.from(set)), "utf8");
+    } catch { /* niet fataal */ }
+    console.log(`[fraude] ${r.gecontroleerd} nieuwe advertentie(s) gecontroleerd, ${r.meldingen.length} melding(en) (modus ${r.modus})`);
     if (r.modus === "meld") await meldNieuwe(r).catch((e) => console.error("[fraude] melden mislukt:", e));
   } catch (e) {
     console.error("[fraude] mislukt:", e);
