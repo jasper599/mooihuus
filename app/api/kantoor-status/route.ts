@@ -5,6 +5,7 @@ import path from "path";
 import { getSocialPosts, getExtraBlogPosts } from "@/lib/db";
 import { berekenTvStats, TV_DOELEN } from "@/lib/tvStats";
 import { leesFraudeRapport } from "@/lib/fraude";
+import { instagramVolgers } from "@/lib/instagramStats";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,6 +60,7 @@ export async function GET(req: Request) {
   let cijfers: Record<string, unknown> = {};
   try {
     const tv = berekenTvStats();
+    const ig = await instagramVolgers().catch(() => null);
     const nu = Date.now();
     const posts = getSocialPosts();
     const blogs = getExtraBlogPosts() as any[];
@@ -76,6 +78,8 @@ export async function GET(req: Request) {
       instaGepland: posts.filter((p) => p.status !== "geplaatst" && p.ingeplandVoor && Date.parse(p.ingeplandVoor) > nu).length,
       instaLaatste: posts.map((p) => p.ingeplandVoor).filter((d): d is string => !!d && Date.parse(d) <= nu).sort().pop() || null,
       laatsteBlog,
+      igVolgers: ig?.nu ?? null,
+      igVerschil7d: ig?.verschil7d ?? null,
       ...(() => {
         const r = leesFraudeRapport();
         return r ? {

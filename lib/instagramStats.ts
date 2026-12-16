@@ -53,17 +53,47 @@ export interface InstagramVolgers {
   verschil7d: number | null;
 }
 
+// Alleen-lezen token voor volgers (Instagram-login, begint met "IG"), los van het plaatsen.
+// IG_STATS_TOKEN wordt NIET gebruikt om te posten: plaatsen blijft via Metricool lopen.
+// Het token (60 dagen geldig) wordt automatisch ververst en op het volume bewaard.
+const TOKEN_FILE = path.join(DATA_DIR, "ig-stats-token.json");
+function statsToken(): string {
+  try {
+    const t = JSON.parse(fs.readFileSync(TOKEN_FILE, "utf8"));
+    if (t?.token && t?.bron === (process.env.IG_STATS_TOKEN || "").slice(0, 12)) return String(t.token);
+  } catch { /* geen bewaard token */ }
+  return process.env.IG_STATS_TOKEN || process.env.IG_ACCESS_TOKEN || "";
+}
+function statsActief(): boolean {
+  return !!(statsToken() && process.env.IG_BUSINESS_ID) || instagramEnabled();
+}
+async function ververs(token: string): Promise<void> {
+  if (!token.startsWith("IG")) return;
+  try {
+    const st = fs.existsSync(TOKEN_FILE) ? JSON.parse(fs.readFileSync(TOKEN_FILE, "utf8")) : {};
+    if (st?.t && Date.now() - Date.parse(st.t) < 20 * 24 * UUR) return; // elke ~20 dagen
+    const r = await fetch(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(token)}`, { cache: "no-store" });
+    const d: any = await r.json().catch(() => ({}));
+    if (r.ok && d?.access_token) {
+      fs.writeFileSync(TOKEN_FILE, JSON.stringify({ token: d.access_token, t: new Date().toISOString(), bron: (process.env.IG_STATS_TOKEN || "").slice(0, 12) }));
+    }
+  } catch { /* volgende keer opnieuw */ }
+}
+
 export async function instagramVolgers(): Promise<InstagramVolgers> {
-  if (!instagramEnabled()) return { actief: false, nu: null, dagen: [], verschil7d: null };
+  if (!statsActief()) return { actief: false, nu: null, dagen: [], verschil7d: null };
 
   if (Date.now() - cache.opgehaald > 5 * 60 * 1000) {
     try {
       const c = new AbortController();
       const to = setTimeout(() => c.abort(), 8000);
+      const tok = statsToken();
+      const basis = tok.startsWith("IG") ? "https://graph.instagram.com/v21.0" : GRAPH;
       const r = await fetch(
-        `${GRAPH}/${process.env.IG_BUSINESS_ID}?fields=followers_count&access_token=${encodeURIComponent(process.env.IG_ACCESS_TOKEN!)}`,
+        `${basis}/${process.env.IG_BUSINESS_ID}?fields=followers_count&access_token=${encodeURIComponent(tok)}`,
         { signal: c.signal, cache: "no-store" },
       );
+      void ververs(tok);
       clearTimeout(to);
       const d: any = await r.json().catch(() => ({}));
       if (r.ok && typeof d?.followers_count === "number") {
