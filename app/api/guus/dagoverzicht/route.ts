@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { guusDagoverzicht } from "@/lib/guus-overzicht";
+import { volglijstVandaag } from "@/lib/volglijst";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,9 +22,14 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const uren = Math.min(96, Math.max(1, Number(url.searchParams.get("uren")) || 24));
   const o = guusDagoverzicht(uren);
+  const site = (process.env.NEXTAUTH_URL || "https://www.mooihuus.nl").replace(/\/$/, "");
+  const vl = await volglijstVandaag().catch(() => null);
   return NextResponse.json({
     ok: true,
     kort: o.kort,
+    volglijst: vl && vl.items.length
+      ? `Instagram-volglijst van vandaag (${vl.items.length} accounts) staat klaar: ${site}/beheer/volglijst`
+      : "",
     aantallen: {
       aanvragen: o.aanvragen.length,
       plaatsingen: o.plaatsingen.length,

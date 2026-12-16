@@ -57,7 +57,7 @@ export interface InstagramVolgers {
 // IG_STATS_TOKEN wordt NIET gebruikt om te posten: plaatsen blijft via Metricool lopen.
 // Het token (60 dagen geldig) wordt automatisch ververst en op het volume bewaard.
 const TOKEN_FILE = path.join(DATA_DIR, "ig-stats-token.json");
-function statsToken(): string {
+export function statsToken(): string {
   try {
     const t = JSON.parse(fs.readFileSync(TOKEN_FILE, "utf8"));
     if (t?.token && t?.bron === (process.env.IG_STATS_TOKEN || "").slice(0, 12)) return String(t.token);
