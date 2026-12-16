@@ -228,7 +228,7 @@ export default async function TvDashboard({ searchParams }: { searchParams: { k?
             <div className="tv-sub">
               {!ig.actief ? "Instagram nog niet gekoppeld" : ig.verschil7d !== null ? (
                 <><span className={ig.verschil7d >= 0 ? "tv-plus" : "tv-min"}>{ig.verschil7d >= 0 ? "+" : ""}{ig.verschil7d}</span> in 7 dagen</>
-              ) : ig.nu === null ? "Even geen verbinding" : "@mooihuus.nl"}
+              ) : ig.nu === null ? "Even geen verbinding" : "@mooi.huus"}
             </div>
           </div>
           <div className="tv-card">
