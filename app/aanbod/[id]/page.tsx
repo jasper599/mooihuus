@@ -80,18 +80,25 @@ export default function ListingDetail({ params }: { params: { id: string } }) {
   const aanbieder = !listing.externalUrl && zakelijk ? owner?.bedrijfsnaam || owner?.naam : undefined;
   const feedBron = listing.externalUrl ? listing.bronLabel : undefined;
  
+  // Woningaanbod (geen webwinkel-product): zo verwacht Google geen verzend-,
+  // retour- of reviewgegevens.
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "Product",
+    "@type": "RealEstateListing",
     name: listing.titel,
     description: listing.omschrijving,
-    category: listing.type,
+    url: woningUrl(listing),
     image: listing.fotos && listing.fotos.length ? [fotoAbsoluut(listing.fotos[0])] : undefined,
+    about: {
+      "@type": woonhuis ? "House" : "Accommodation",
+      name: listing.titel,
+      address: { "@type": "PostalAddress", addressRegion: listing.provincie, addressCountry: "NL" },
+    },
     offers: {
       "@type": "Offer",
       price: listing.prijs,
       priceCurrency: "EUR",
-      availability: "https://schema.org/InStock",
+      businessFunction: listing.doel === "huur" ? "https://purl.org/goodrelations/v1#LeaseOut" : "https://purl.org/goodrelations/v1#Sell",
       url: woningUrl(listing),
     },
   };

@@ -48,15 +48,20 @@ export default function ListingDetail({ params }: { params: { id: string } }) {
  
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "Product",
+    "@type": "RealEstateListing",
     name: listing.titel,
     description: listing.omschrijving,
-    category: listing.type,
+    url: `${COMPANY.website}/aanbod/${listing.id}`,
+    about: {
+      "@type": "Accommodation",
+      name: listing.titel,
+      address: { "@type": "PostalAddress", addressRegion: listing.provincie, addressCountry: "NL" },
+    },
     offers: {
       "@type": "Offer",
       price: listing.prijs,
       priceCurrency: "EUR",
-      availability: "https://schema.org/InStock",
+      businessFunction: listing.doel === "huur" ? "https://purl.org/goodrelations/v1#LeaseOut" : "https://purl.org/goodrelations/v1#Sell",
       url: `${COMPANY.website}/aanbod/${listing.id}`,
     },
   };
