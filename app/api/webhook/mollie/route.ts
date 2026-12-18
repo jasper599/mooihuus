@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getPayments, updatePayment } from "@/lib/db";
 import { mollieRuweStatus } from "@/lib/mollie";
 import { markPaymentPaid } from "@/lib/payments";
-import { guusBeltJasperOpAchtergrond } from "@/lib/guus-bel";
+import { meldJasperOpAchtergrond } from "@/lib/guus-melding";
 
 function euroKort(n: number): string {
   return "€" + (Math.round((n || 0) * 100) / 100).toLocaleString("nl-NL");
@@ -25,12 +25,13 @@ export async function POST(req: Request) {
     if (status === "paid") {
       await markPaymentPaid(payment.id, "iDEAL");
     } else if (status === "failed" && payment.status !== "failed" && payment.status !== "paid") {
-      // Echt mislukte betaling (geen afgebroken/verlopen) — vastleggen en Guus
-      // belt Jasper even dat er mogelijk iets misgaat met betalen op de site.
+      // Echt mislukte betaling (geen afgebroken/verlopen): vastleggen en Jasper
+      // een WhatsAppje via Max sturen dat er mogelijk iets misgaat met betalen.
       updatePayment(payment.id, { status: "failed" });
       const wat = payment.omschrijving || payment.soort || "een betaling";
-      guusBeltJasperOpAchtergrond(
-        `Hoi Jasper, met Guus. Let op: er is net een betaling mislukt — ${wat} van ${euroKort(payment.bedrag)}. Misschien goed om even te checken of er iets misgaat met betalen op de site.`
+      meldJasperOpAchtergrond(
+        `Betaling mislukt: ${wat} van ${euroKort(payment.bedrag)}. Check even of er iets misgaat met betalen op de site.`,
+        { urgent: true }
       );
     }
     return NextResponse.json({ ok: true });

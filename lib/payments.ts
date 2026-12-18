@@ -6,7 +6,7 @@ import { metricoolEnabled, scheduleInstagramPost, volgendeSlot } from "./metrico
 import { genereerSocialCaption } from "./social-caption";
 import { activeerVerlenging } from "./verlenging";
 import { instagramEnabled, postToInstagram } from "./instagram";
-import { guusBeltJasperOpAchtergrond } from "./guus-bel";
+import { meldJasperOpAchtergrond } from "./guus-melding";
 import { genereerFactuurPdfBase64 } from "./factuur-pdf";
 
 const FACTUUR_VAN = factuurAfzender();
@@ -155,11 +155,11 @@ export async function markPaymentPaid(paymentId: string, methode: string, opties
     await sendEmail({ aan: [FACTUUR_KOPIE, COMPANY.email], onderwerp: `Kopie: ${mail.onderwerp}`, soort: "betalingsbewijs", html: mail.html, van: FACTUUR_VAN, replyTo: FACTUUR_REPLYTO, attachments: bijlage });
   }
 
-  // Nieuwe betaalde plaatsing: Guus belt Jasper even met het goede nieuws.
+  // Nieuwe betaalde plaatsing: Jasper krijgt het goede nieuws als WhatsAppje via Max.
   if (listing && !opties.stil) {
     const wie = owner?.bedrijfsnaam || owner?.naam || "een particulier";
-    guusBeltJasperOpAchtergrond(
-      `Hoi Jasper, met Guus. Goed nieuws: er is net een nieuwe betaalde plaatsing. ${wie} heeft ${listing.titel} online gezet, pakket ${payment.pakket}, voor ${euroKort(payment.bedrag)}.`
+    meldJasperOpAchtergrond(
+      `Nieuwe betaalde plaatsing! ${wie} heeft ${listing.titel} online gezet, pakket ${payment.pakket}, voor ${euroKort(payment.bedrag)}.`
     );
   }
   return true;

@@ -25,7 +25,7 @@ import { kolibriGeconfigureerd } from "./kolibri";
 import { HUUSMEESTERS_CATEGORIEEN, huusmeesterSlug } from "./partners";
 import { COMPANY } from "./company";
 import { sendEmail, renderSimpel } from "./email";
-import { guusBeltJasper } from "./guus-bel";
+import { meldJasper } from "./guus-melding";
 import { draaiOpruimen } from "./opruimen";
 import { guusDagoverzicht, guusOverzichtHtml } from "./guus-overzicht";
 import { draaiFraudewachter } from "./fraude";
@@ -584,7 +584,7 @@ async function draaiBoekhouding(): Promise<void> {
 // trager). Ook een waarschuwing als de back-up richting de mailgrens van 25 MB gaat.
 const GROEI_STAMP = path.join(DATA_DIR, "groei-melding-v2.json"); // v2: telt alleen live woningen
 const GROEI_DREMPELS = [2500, 3000, 3500];
-// Guus belt op werkdagen om 10:00 en 15:00 (Amsterdam) zolang de melding openstaat,
+// Max appt Jasper op werkdagen om 10:00 en 15:00 (Amsterdam) zolang de melding openstaat,
 // totdat Jasper in de mail op "Gezien" klikt.
 const GROEI_BELMOMENTEN = [10 * 60, 15 * 60];
 
@@ -666,10 +666,9 @@ async function draaiGroeiBellen(nu: Date): Promise<void> {
   bezigGroeiBel = true;
   try {
     const aantal = g.open.aantal.toLocaleString("nl-NL");
-    const r = await guusBeltJasper(
-      `Hoi Jasper, met Guus van Mooihuus. Even iets belangrijks: we hebben nu ${aantal} woningen live staan. ` +
-      `Het is tijd om de site klaar te maken voor tienduizend woningen, zoals je had afgesproken. ` +
-      `Ik heb je er een mail over gestuurd. Klik daarin op de knop Gezien, anders blijf ik je bellen.`
+    const r = await meldJasper(
+      `Belangrijk: er staan nu ${aantal} woningen live. Tijd om de site klaar te maken voor tienduizend woningen, zoals afgesproken. ` +
+      `Je hebt er een mail over gekregen. Klik daarin op Gezien, anders herinner ik je er later vandaag nog eens aan.`
     );
     if (r.ok) { g.open.gebeld.push(sleutel); schrijfGroei(g); }
   } finally {

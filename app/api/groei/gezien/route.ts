@@ -2,12 +2,12 @@ import { bevestigGroeiMelding } from "@/lib/scheduler";
 
 export const dynamic = "force-dynamic";
 
-// "Gezien"-knop uit de groeimail van Guus: daarna belt Guus niet meer over deze melding.
+// "Gezien"-knop uit de groeimail van Guus: daarna stuurt Max geen herinneringen meer over deze melding.
 export async function GET(req: Request) {
   const token = new URL(req.url).searchParams.get("token") || "";
   const ok = bevestigGroeiMelding(token);
   const tekst = ok
-    ? "Dank je, Jasper. Guus belt je hier niet meer over."
+    ? "Dank je, Jasper. Je krijgt hier geen herinneringen meer over."
     : "Deze link is niet (meer) geldig.";
   return new Response(
     `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mooihuus</title></head>` +
